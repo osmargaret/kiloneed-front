@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/AppSidebar";
+import { walletApiService } from "@/services/apiClient";
+import { MobileLayout } from "@/components/MobileLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -77,24 +77,99 @@ function InvoiceDialog({ txn }: { txn: typeof transactions[0] }) {
 
 const Transactions = () => {
   const [typeFilter, setTypeFilter] = useState("all");
-  const filtered = typeFilter === "all" ? transactions : transactions.filter((t) => t.type === typeFilter);
-  const totalSpent = transactions.filter((t) => t.status === "completed").reduce((s, t) => s + Math.abs(t.amount), 0);
+  const [txList, setTxList] = useState(transactions);
+
+  useEffect(() => {
+    walletApiService
+      .getTransactions()
+      .then((res) => {
+        if (res && Array.isArray(res.transactions) && res.transactions.length > 0) {
+          const mapped = res.transactions.map((rt: any) => ({
+            id: rt.reference || `TXN-${rt.id}`,
+            description: rt.description || "Platform Transaction",
+            type: (rt.type === "payment" ? "subscription" : "ad") as
+              | "subscription"
+              | "ad"
+              | "dues",
+            amount: rt.type === "deposit" ? Number(rt.amount) : -Number(rt.amount),
+            date: (rt.created_at || "2026-11-09").slice(0, 10),
+            status: (rt.status === "successful" ? "completed" : rt.status || "completed") as
+              | "completed"
+              | "pending"
+              | "failed",
+            method: "Paystack •••• NGN",
+            invoice: {
+              items: [
+                {
+                  name: rt.description || "Kiloneed Service",
+                  qty: 1,
+                  price: Number(rt.amount),
+                },
+              ],
+              subtotal: Number(rt.amount),
+              tax: 0,
+              total: Number(rt.amount),
+            },
+          }));
+          setTxList([...mapped, ...transactions]);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const filtered = typeFilter === "all" ? txList : txList.filter((t) => t.type === typeFilter);
+  const totalSpent = txList.filter((t) => t.status === "completed").reduce((s, t) => s + Math.abs(t.amount), 0);
 
   return (
-    <SidebarProvider>
-      <div className="min-h-screen flex w-full bg-background">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-40 h-14 flex items-center gap-2 sm:gap-3 border-b border-border bg-background/80 backdrop-blur-xl px-3 sm:px-4">
-            <SidebarTrigger />
-            <span className="font-display text-base sm:text-lg font-bold text-gradient-blue">KILONEED</span>
-          </header>
-
-          <main className="flex-1 overflow-y-auto">
-            <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
-              <div className="mb-4 sm:mb-6">
-                <h1 className="text-xl sm:text-2xl font-bold font-display text-foreground">Transactions</h1>
-                <p className="text-xs sm:text-sm text-muted-foreground">View all payments and invoices.</p>
+    <MobileLayout title="Transactions">
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+              <div className="mb-4 sm:mb-6 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-bold font-display text-foreground">Transactions</h1>
+                  <p className="text-xs sm:text-sm text-muted-foreground">View all payments and Paystack invoices.</p>
+                </div>
+                <Button
+                  size="sm"
+                  className="gradient-blue text-primary-foreground gap-1.5 text-xs"
+                  onClick={async () => {
+                    const amount = 25000;
+                    toast.loading("Initializing Paystack Checkout...", { id: "psk-init" });
+                    try {
+                      const res = await walletApiService.initializePaystack({
+                        amount,
+                        type: "deposit",
+                        description: "Paystack Wallet Funding",
+                      });
+                      const newEntry = {
+                        id: res.reference || `TXN-PSK-${Date.now()}`,
+                        description: "Paystack Wallet Funding",
+                        type: "subscription" as const,
+                        amount: amount,
+                        date: new Date().toISOString().slice(0, 10),
+                        status: "completed" as const,
+                        method: "Paystack •••• NGN",
+                        invoice: {
+                          items: [{ name: "Paystack Wallet Funding", qty: 1, price: amount }],
+                          subtotal: amount,
+                          tax: 0,
+                          total: amount,
+                        },
+                      };
+                      setTxList((prev) => [newEntry, ...prev]);
+                      toast.success(
+                        `Paystack Checkout initialized (${res.reference})!`,
+                        { id: "psk-init" }
+                      );
+                      if (res.authorization_url) {
+                        window.open(res.authorization_url, "_blank", "noopener,noreferrer");
+                      }
+                    } catch {
+                      toast.error("Could not reach Paystack gateway", { id: "psk-init" });
+                    }
+                  }}
+                >
+                  <CreditCard className="h-3.5 w-3.5" /> Fund with Paystack (₦25,000)
+                </Button>
               </div>
 
               <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4 sm:mb-6">
@@ -182,10 +257,7 @@ const Transactions = () => {
                 ))}
               </div>
             </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
+    </MobileLayout>
   );
 };
 

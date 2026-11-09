@@ -70,27 +70,30 @@ const HeroSection = () => {
               </div>
             </div>
 
-          <div className="flex items-center justify-center gap-2 mt-5 flex-wrap">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mr-2">
-              <Filter className="h-3.5 w-3.5" />
+          <div className="flex items-center justify-start sm:justify-center gap-1.5 mt-3.5 overflow-x-auto scrollbar-hide py-1 px-1 -mx-2 sm:mx-auto max-w-xl">
+            <div className="flex items-center gap-1 text-[11px] text-muted-foreground/80 shrink-0 pl-1 mr-0.5">
+              <Filter className="h-3 w-3" />
               <span>Filter:</span>
             </div>
             {filters.map((f) => (
               <button
                 key={f.id}
                 onClick={() => setActiveFilter(f.id)}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
+                className={`px-2.5 py-0.5 h-[26px] rounded-full text-[11px] font-medium transition-all shrink-0 border ${
                   activeFilter === f.id
-                    ? "gradient-blue text-primary-foreground shadow-glow"
-                    : "bg-secondary text-secondary-foreground hover:bg-muted"
+                    ? "gradient-blue text-primary-foreground border-transparent shadow-sm shadow-primary/20"
+                    : "bg-secondary/70 text-muted-foreground border-border/50 hover:text-foreground hover:bg-secondary hover:border-border/80"
                 }`}
               >
                 {f.label}
               </button>
             ))}
-            <button onClick={() => toast.info("Location filter coming soon!")} className="flex items-center gap-1 px-4 py-1.5 rounded-full text-xs font-medium bg-secondary text-secondary-foreground hover:bg-muted transition-colors">
-              <MapPin className="h-3 w-3" />
-              Location
+            <button
+              onClick={() => toast.info("Location filter coming soon!")}
+              className="flex items-center gap-1 px-2.5 py-0.5 h-[26px] rounded-full text-[11px] font-medium bg-secondary/70 text-muted-foreground border border-border/50 hover:text-foreground hover:bg-secondary hover:border-border/80 transition-colors shrink-0"
+            >
+              <MapPin className="h-2.5 w-2.5" />
+              <span>Location</span>
             </button>
           </div>
         </motion.div>

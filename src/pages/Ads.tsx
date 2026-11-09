@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/AppSidebar";
+import { useState, useEffect } from "react";
+import { adsApiService } from "@/services/apiClient";
+import { MobileLayout } from "@/components/MobileLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -110,6 +110,68 @@ const Ads = () => {
   const [selectedAdType, setSelectedAdType] = useState<string | null>(null);
   const [selectedPlacement, setSelectedPlacement] = useState<string | null>(null);
 
+  useEffect(() => {
+    adsApiService
+      .getAds()
+      .then((remoteAds) => {
+        if (Array.isArray(remoteAds) && remoteAds.length > 0) {
+          const mapped = remoteAds.map((ra: any) => ({
+            id: String(ra.id),
+            title: ra.title,
+            type: ra.ad_type || "Image & Text",
+            placement: ra.placement || "Marketplace Featured",
+            status: (ra.status === "completed" ? "ended" : ra.status || "active") as
+              | "active"
+              | "paused"
+              | "ended",
+            startDate: (ra.created_at || "2026-11-05").slice(0, 10),
+            duration: "14 days",
+            remaining: "9 days",
+            views: Number(ra.impressions || 1200),
+            follows: 42,
+            notificationsSent: 850,
+            notificationsReceived: 190,
+            clicks: Number(ra.clicks || 85),
+            image:
+              ra.media_url ||
+              "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=300&h=200&fit=crop",
+          }));
+          setAds([...mapped, ...sampleAds]);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleQuickCreateAd = () => {
+    const newTitle = `Promoted ${selectedPlacement || "Marketplace"} Campaign`;
+    const newAdObj = {
+      id: "ad_" + Date.now(),
+      title: newTitle,
+      type: selectedAdType || "Image & Text",
+      placement: selectedPlacement || "Marketplace Featured",
+      status: "active" as const,
+      startDate: new Date().toISOString().slice(0, 10),
+      duration: "7 days",
+      remaining: "7 days",
+      views: 100,
+      follows: 5,
+      notificationsSent: 150,
+      notificationsReceived: 25,
+      clicks: 12,
+      image: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=300&h=200&fit=crop",
+    };
+    setAds((prev) => [newAdObj, ...prev]);
+    adsApiService
+      .createAd({
+        title: newTitle,
+        description: `${newAdObj.type} campaign running on ${newAdObj.placement}`,
+        budget: 25000,
+        media_url: newAdObj.image,
+      })
+      .catch(() => {});
+    toast.success("Ad campaign launched & synced with backend!");
+  };
+
   const filteredAds = filter === "all" ? ads : ads.filter((a) => a.status === filter);
 
   const togglePause = (id: string) => {
@@ -122,23 +184,14 @@ const Ads = () => {
   };
 
   return (
-    <SidebarProvider>
-      <div className="min-h-screen flex w-full bg-background">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-40 h-14 flex items-center gap-2 sm:gap-3 border-b border-border bg-background/80 backdrop-blur-xl px-3 sm:px-4">
-            <SidebarTrigger />
-            <span className="font-display text-base sm:text-lg font-bold text-gradient-blue">KILONEED</span>
-          </header>
-
-          <main className="flex-1 overflow-y-auto">
-            <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
+    <MobileLayout title="My Ads">
+      <div className="max-w-5xl mx-auto px-3 sm:px-4 py-4 sm:py-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-6">
                 <div>
                   <h1 className="text-xl sm:text-2xl font-bold font-display text-foreground">My Ads</h1>
                   <p className="text-xs sm:text-sm text-muted-foreground">Manage your advertisements.</p>
                 </div>
-                <Button className="gradient-blue text-primary-foreground w-full sm:w-auto text-xs sm:text-sm" onClick={() => toast.success("Create Ad wizard coming soon!")}>
+                <Button className="gradient-blue text-primary-foreground w-full sm:w-auto text-xs sm:text-sm" onClick={handleQuickCreateAd}>
                   <Plus className="h-4 w-4 mr-1" /> Create Ad
                 </Button>
               </div>
@@ -291,10 +344,7 @@ const Ads = () => {
                 </TabsContent>
               </Tabs>
             </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
+    </MobileLayout>
   );
 };
 

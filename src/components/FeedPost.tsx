@@ -2,208 +2,455 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
-  Bookmark, Share2, Repeat2, ThumbsUp, MessageCircle,
-  MapPin, Clock, User, ChevronDown, ChevronUp, Send,
+  Bookmark,
+  Share2,
+  Repeat2,
+  MessageCircle,
+  MapPin,
+  Clock,
+  MoreHorizontal,
+  AtSign,
+  FileText,
+  Eye,
+  ShieldAlert,
+  Ban,
+  Download,
+  Send,
+  Sparkles,
 } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Need } from "@/types/need";
+import { needsStore } from "@/services/needsStore";
+import { MentionModal } from "./MentionModal";
+import { ReportModal } from "./ReportModal";
+import { NeedDetailModal } from "./NeedDetailModal";
 
-interface Comment {
-  id: number;
-  author: string;
-  text: string;
-  time: string;
+interface FeedPostProps {
+  post: Need;
+  onUpdate?: () => void;
+  onBlock?: (author: string) => void;
 }
 
-interface PostMedia {
-  type: "image" | "video";
-  url: string;
-}
-
-interface Post {
-  id: number;
-  author: string;
-  avatar: string;
-  location: string;
-  text: string;
-  media: PostMedia[];
-  postedAt: string;
-  expiresAt?: string;
-  radius?: string;
-  saves?: number;
-  shares?: number;
-  reposts?: number;
-  recos?: number;
-  comments?: Comment[];
-}
-
-const FeedPost = ({ post }: { post: Post }) => {
+export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
   const [showComments, setShowComments] = useState(false);
   const [newComment, setNewComment] = useState("");
-  const [comments, setComments] = useState<Comment[]>(post.comments || []);
+  const [comments, setComments] = useState(post.comments || []);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [mentionOpen, setMentionOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+
   const [reactions, setReactions] = useState({
-    saved: false, shared: false, reposted: false, recod: false,
+    saved: Boolean(post.isBookmarked),
+    shared: false,
+    reposted: Boolean(post.isReposted),
   });
 
-  const toggle = (key: keyof typeof reactions) => {
-    setReactions((prev) => ({ ...prev, [key]: !prev[key] }));
-    const labels = { saved: "Post saved", shared: "Link copied to clipboard", reposted: "Reposted to your feed", recod: "Recommendation sent" };
-    const undoLabels = { saved: "Removed from saved", shared: "Share undone", reposted: "Repost removed", recod: "Recommendation removed" };
-    toast.success(reactions[key] ? undoLabels[key] : labels[key]);
+  const handleToggleBookmark = () => {
+    const isSaved = needsStore.toggleBookmark(post);
+    setReactions((prev) => ({ ...prev, saved: isSaved }));
+    toast.success(isSaved ? "Saved to Bookmarks" : "Removed from Bookmarks");
+    onUpdate?.();
   };
 
-  const handleComment = () => {
+  const handleRepost = () => {
+    needsStore.repostNeed(post);
+    setReactions((prev) => ({ ...prev, reposted: true }));
+    toast.success("Reposted to your timeline");
+    onUpdate?.();
+  };
+
+  const handleShare = () => {
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(
+        `Check out this need by ${post.author} on KiloNeed: "${post.text.slice(0, 80)}..."`
+      );
+      toast.success("Link copied to clipboard");
+    } else {
+      toast.info("Need shared");
+    }
+  };
+
+  const handleAddComment = () => {
     if (!newComment.trim()) return;
-    setComments((prev) => [
-      ...prev,
-      { id: Date.now(), author: "You", text: newComment.trim(), time: "Just now" },
-    ]);
+    const created = needsStore.addComment(post.id, newComment.trim());
+    setComments((prev) => [...prev, created]);
     setNewComment("");
+    toast.success("Response sent");
+    onUpdate?.();
   };
 
-  const saves = post.saves ?? 0;
-  const shares = post.shares ?? 0;
-  const reposts = post.reposts ?? 0;
-  const recos = post.recos ?? 0;
+  const handleBlockUser = () => {
+    needsStore.blockAuthor(post.author);
+    toast.success(`Blocked @${post.author}`);
+    onBlock?.(post.author);
+    onUpdate?.();
+  };
 
-  const reactionButtons = [
-    { key: "saved" as const, icon: Bookmark, label: "Save", count: saves },
-    { key: "shared" as const, icon: Share2, label: "Share", count: shares },
-    { key: "reposted" as const, icon: Repeat2, label: "Repost", count: reposts },
-    { key: "recod" as const, icon: ThumbsUp, label: "Reco", count: recos },
-  ];
+  const savesCount = (post.saves ?? 0) + (reactions.saved && !post.isBookmarked ? 1 : 0);
+  const repostsCount = (post.reposts ?? 0) + (reactions.reposted && !post.isReposted ? 1 : 0);
+  const totalResponses = (post.analytics?.responses || 0) + comments.length;
+
+  const remainingHours = Math.max(
+    0,
+    Math.round((post.expiresAt - Date.now()) / (3600 * 1000))
+  );
+
+  // Check if title is just a duplicate or snippet of text
+  const isDuplicateTitle =
+    !post.title ||
+    post.title.trim() === post.text.trim() ||
+    post.text.startsWith(post.title.replace(/\.\.\.$/, "").trim());
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="gradient-card overflow-hidden rounded-xl border border-border shadow-card sm:rounded-2xl"
-    >
-      {/* Header */}
-      <div className="p-4 pb-0 sm:p-5 sm:pb-0">
-        <div className="flex items-start gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full gradient-blue text-xs font-bold text-primary-foreground sm:h-10 sm:w-10">
-            {post.avatar}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-display font-semibold text-foreground text-sm">{post.author}</span>
-              <span className="text-[11px] text-muted-foreground">· {post.postedAt}</span>
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-              <span className="flex min-w-0 max-w-full items-center gap-1">
-                <MapPin className="h-3 w-3" />
-                <span className="truncate">
-                  {post.location}
-                  {post.radius && ` · ${post.radius} radius`}
-                </span>
-              </span>
-              {post.expiresAt && (
-                <span className="flex items-center gap-1 text-primary">
-                  <Clock className="h-3 w-3" />
-                  {post.expiresAt}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
+    <>
+      <motion.article
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="rounded-2xl border border-border/70 bg-card hover:border-border transition-colors overflow-hidden shadow-xs"
+      >
+        {/* Header */}
+        <div className="p-4 pb-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <Avatar
+                className="h-10 w-10 shrink-0 ring-1 ring-border cursor-pointer"
+                onClick={() => setDetailOpen(true)}
+              >
+                <AvatarImage src={post.avatarUrl} alt={post.author} className="object-cover" />
+                <AvatarFallback className="gradient-blue text-xs font-bold text-primary-foreground">
+                  {post.avatar || post.author.slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
 
-        {/* Text */}
-        {post.text && (
-          <p className="mt-4 text-sm text-foreground/90 leading-relaxed">{post.text}</p>
-        )}
-      </div>
-
-      {/* Media */}
-      {post.media.length > 0 && (
-        <div className={`mt-3 ${post.media.length === 1 ? "" : "grid grid-cols-2 gap-0.5"}`}>
-          {post.media.map((m, i) => (
-            <div key={i} className="overflow-hidden">
-              {m.type === "image" ? (
-                <img src={m.url} alt="" className="w-full max-h-72 object-cover sm:max-h-96" />
-              ) : (
-                <video src={m.url} controls className="w-full max-h-72 object-cover sm:max-h-96" />
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Reactions */}
-      <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border px-2.5 py-2 sm:px-5 sm:py-3">
-        {reactionButtons.map(({ key, icon: Icon, label, count }) => (
-          <button
-            key={key}
-            onClick={() => toggle(key)}
-            className={`flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-medium transition-all sm:px-3 sm:text-xs ${
-              reactions[key]
-                ? "text-primary bg-primary/10"
-                : "text-muted-foreground hover:text-foreground hover:bg-secondary"
-            }`}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            <span>{reactions[key] ? count + 1 : count}</span>
-          </button>
-        ))}
-        <button
-          onClick={() => setShowComments(!showComments)}
-          className="ml-0 flex w-full items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-all hover:bg-secondary hover:text-foreground sm:ml-auto sm:w-auto sm:text-xs"
-        >
-          <MessageCircle className="h-3.5 w-3.5" />
-          <span>{comments.length}</span>
-          {showComments ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-        </button>
-      </div>
-
-      {/* Comments */}
-      <AnimatePresence>
-        {showComments && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            className="border-t border-border overflow-hidden"
-          >
-            <div className="space-y-3 p-3 sm:p-4">
-              {comments.length === 0 && (
-                <p className="text-xs text-muted-foreground text-center py-2">No comments yet. Start a thread!</p>
-              )}
-              {comments.map((c) => (
-                <div key={c.id} className="flex items-start gap-2">
-                  <div className="w-7 h-7 rounded-full bg-secondary flex items-center justify-center text-[10px] font-bold text-secondary-foreground shrink-0">
-                    <User className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-foreground">{c.author}</span>
-                      <span className="text-[10px] text-muted-foreground">{c.time}</span>
-                    </div>
-                    <p className="text-xs text-foreground/80 mt-0.5 leading-relaxed">{c.text}</p>
-                    <button className="text-[10px] text-primary font-medium mt-1 hover:underline" onClick={() => toast.info(`Opening thread with ${c.author}...`)}>
-                      Open thread →
-                    </button>
-                  </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    onClick={() => setDetailOpen(true)}
+                    className="font-semibold text-foreground text-sm hover:underline cursor-pointer truncate"
+                  >
+                    {post.author}
+                  </span>
+                  <span className="text-xs text-muted-foreground">· {post.postedAt}</span>
+                  {post.privacy && post.privacy !== "public" && (
+                    <span className="text-[10px] text-muted-foreground/80 bg-muted px-1.5 py-0.5 rounded capitalize">
+                      {post.privacy.replace("_", " ")}
+                    </span>
+                  )}
                 </div>
-              ))}
-              <div className="flex items-center gap-2 mt-2 pt-2 border-t border-border">
-                <input
-                  type="text"
-                  placeholder="Write a comment..."
-                  value={newComment}
-                  onChange={(e) => setNewComment(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleComment()}
-                  className="flex-1 bg-secondary rounded-lg px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-                <button
-                  onClick={handleComment}
-                  className="p-2 rounded-lg gradient-blue text-primary-foreground hover:opacity-90 transition-opacity"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                </button>
+
+                {/* Subtitle: Location & Expiry */}
+                <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
+                  <span className="flex items-center gap-1 truncate">
+                    <MapPin className="h-3 w-3 text-muted-foreground/70 shrink-0" />
+                    <span>{post.location}</span>
+                    {post.distanceKm > 0 && <span>({post.distanceKm}km)</span>}
+                  </span>
+                  <span>·</span>
+                  <span className="flex items-center gap-1 text-primary shrink-0">
+                    <Clock className="h-3 w-3" />
+                    <span>{remainingHours > 0 ? `${remainingHours}h left` : "Expires soon"}</span>
+                  </span>
+                </div>
               </div>
             </div>
-          </motion.div>
+
+            {/* Menu */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+                  aria-label="Options"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48 p-1 rounded-xl">
+                <DropdownMenuItem
+                  onClick={() => setDetailOpen(true)}
+                  className="text-xs cursor-pointer gap-2"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  View Details & Stats
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={() => setMentionOpen(true)}
+                  className="text-xs cursor-pointer gap-2"
+                >
+                  <AtSign className="h-3.5 w-3.5" />
+                  Mention Someone
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleRepost}
+                  className="text-xs cursor-pointer gap-2"
+                >
+                  <Repeat2 className="h-3.5 w-3.5" />
+                  Repost to Timeline
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={handleToggleBookmark}
+                  className="text-xs cursor-pointer gap-2"
+                >
+                  <Bookmark className="h-3.5 w-3.5" />
+                  {reactions.saved ? "Remove Bookmark" : "Save Bookmark"}
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  onClick={handleBlockUser}
+                  className="text-xs cursor-pointer gap-2 text-destructive focus:text-destructive"
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  Block @{post.author}
+                </DropdownMenuItem>
+
+                <DropdownMenuItem
+                  onClick={() => setReportOpen(true)}
+                  className="text-xs cursor-pointer gap-2 text-destructive focus:text-destructive"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  Report Need
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {/* Categories tag pills */}
+          {post.categories && post.categories.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2.5">
+              {post.categories.map((cat) => (
+                <span
+                  key={cat}
+                  className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-secondary text-secondary-foreground"
+                >
+                  #{cat}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Post Content */}
+          <div
+            onClick={() => setDetailOpen(true)}
+            className="cursor-pointer mt-2.5 space-y-1"
+          >
+            {!isDuplicateTitle && (
+              <h4 className="font-semibold text-sm text-foreground leading-snug">
+                {post.title}
+              </h4>
+            )}
+            <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
+              {post.text}
+            </p>
+          </div>
+        </div>
+
+        {/* Media Attachments */}
+        {post.media && post.media.length > 0 && (
+          <div className="px-4 pb-2">
+            {post.media.map((m, i) => {
+              if (m.type === "image") {
+                return (
+                  <div
+                    key={i}
+                    onClick={() => setDetailOpen(true)}
+                    className="rounded-xl overflow-hidden border border-border/80 cursor-pointer mb-2 bg-muted/40"
+                  >
+                    <img
+                      src={m.url}
+                      alt={m.alt || "Need media"}
+                      className="w-full max-h-80 object-cover hover:opacity-95 transition-opacity"
+                    />
+                  </div>
+                );
+              } else if (m.type === "video") {
+                return (
+                  <div key={i} className="rounded-xl overflow-hidden border border-border/80 bg-black mb-2">
+                    <video src={m.url} controls className="w-full max-h-80 object-cover" />
+                  </div>
+                );
+              } else {
+                return (
+                  <div
+                    key={i}
+                    className="p-2.5 rounded-xl border border-border/80 bg-muted/30 flex items-center justify-between gap-3 mb-2"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <FileText className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-foreground truncate">
+                          {m.name || "Specification.pdf"}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">{m.size || "Document"}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toast.info(`Viewing ${m.name || "file"}`)}
+                      className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 shrink-0"
+                    >
+                      <Download className="h-3 w-3" /> View
+                    </button>
+                  </div>
+                );
+              }
+            })}
+          </div>
         )}
-      </AnimatePresence>
-    </motion.div>
+
+        {/* ─── Simple & Clean Action Bar (Unified Single Row) ─── */}
+        <div className="flex items-center justify-between px-2 sm:px-3 py-1.5 sm:py-2 border-t border-border/60 text-[11px] sm:text-xs text-muted-foreground gap-1">
+          {/* Respond / Comment button */}
+          <button
+            onClick={() => setShowComments(!showComments)}
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
+              showComments ? "text-primary font-medium" : ""
+            }`}
+            title="Respond with a comment or message"
+          >
+            <MessageCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="truncate">{totalResponses > 0 ? totalResponses : "Respond"}</span>
+          </button>
+
+          {/* Mention button */}
+          <button
+            onClick={() => setMentionOpen(true)}
+            className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0"
+            title="Mention a peer who can attend to this need"
+          >
+            <AtSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span className="truncate">
+              {post.analytics?.mentions && post.analytics.mentions > 0
+                ? post.analytics.mentions
+                : "Mention"}
+            </span>
+          </button>
+
+          {/* Repost button */}
+          <button
+            onClick={handleRepost}
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
+              reactions.reposted ? "text-primary font-medium" : ""
+            }`}
+            title="Repost need to timeline"
+          >
+            <Repeat2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span>{repostsCount > 0 ? repostsCount : ""}</span>
+          </button>
+
+          {/* Bookmark button */}
+          <button
+            onClick={handleToggleBookmark}
+            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
+              reactions.saved ? "text-primary font-medium" : ""
+            }`}
+            title="Bookmark need"
+          >
+            <Bookmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span>{savesCount > 0 ? savesCount : ""}</span>
+          </button>
+
+          {/* Share button */}
+          <button
+            onClick={handleShare}
+            className="p-1 sm:p-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0"
+            title="Share link"
+          >
+            <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+          </button>
+        </div>
+
+        {/* Inline Comments & Quick Response Drawer */}
+        <AnimatePresence>
+          {showComments && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="border-t border-border/60 bg-muted/20"
+            >
+              <div className="p-3.5 space-y-3">
+                {comments.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-1">
+                    No responses yet. Send the first response to @{post.author}!
+                  </p>
+                ) : (
+                  comments.map((c) => (
+                    <div key={c.id} className="flex items-start gap-2.5">
+                      <div className="h-6 w-6 rounded-full gradient-blue flex items-center justify-center text-[9px] font-bold text-primary-foreground shrink-0 mt-0.5">
+                        {c.author.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div className="flex-1 min-w-0 bg-background p-2 rounded-xl border border-border/70 text-xs">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-semibold text-foreground">{c.author}</span>
+                          <span className="text-[10px] text-muted-foreground">{c.time}</span>
+                        </div>
+                        <p className="text-foreground/90 mt-0.5">{c.text}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
+
+                {/* Input row */}
+                <div className="flex items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    placeholder={`Respond to @${post.author}...`}
+                    value={newComment}
+                    onChange={(e) => setNewComment(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && handleAddComment()}
+                    className="flex-1 bg-background rounded-xl px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary border border-border"
+                  />
+                  <button
+                    onClick={handleAddComment}
+                    disabled={!newComment.trim()}
+                    className="p-2 rounded-xl gradient-blue text-primary-foreground hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.article>
+
+      {/* Details Modal */}
+      <NeedDetailModal
+        need={post}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        onUpdate={onUpdate}
+      />
+
+      {/* Mention Modal */}
+      <MentionModal
+        need={post}
+        open={mentionOpen}
+        onOpenChange={setMentionOpen}
+        onSuccess={onUpdate}
+      />
+
+      {/* Report Modal */}
+      <ReportModal
+        need={post}
+        open={reportOpen}
+        onOpenChange={setReportOpen}
+      />
+    </>
   );
 };
 

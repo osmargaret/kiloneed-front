@@ -1,27 +1,49 @@
 import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Image, X, Send, Paperclip, Search, Clock, Globe, Users, UserCheck,
-  Lock, ChevronDown, ChevronUp
+  Image,
+  Video,
+  FileText,
+  X,
+  Send,
+  Paperclip,
+  Search,
+  Clock,
+  Globe,
+  Users,
+  UserCheck,
+  Lock,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  Tag,
+  AlertCircle,
 } from "lucide-react";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+import { NeedMedia, PrivacyOption } from "@/types/need";
+import { USER_INDUSTRY } from "@/services/needsStore";
 
 interface PostData {
-  id: number;
   text: string;
-  media: { type: "image" | "video"; url: string }[];
-  author: string;
-  avatar: string;
-  location: string;
-  postedAt: string;
-  categories?: string[];
-  privacy?: string;
-  expiresIn?: string;
+  media: NeedMedia[];
+  categories: string[];
+  privacy: PrivacyOption;
+  expiresInHours: number; // Default 24 hours
 }
 
 interface CreatePostProps {
@@ -30,57 +52,78 @@ interface CreatePostProps {
 
 const CATEGORIES = [
   { icon: "💻", label: "Electronics" },
+  { icon: "🔧", label: "Services" },
   { icon: "🏠", label: "Housing & Real Estates" },
   { icon: "🚗", label: "Automobiles" },
   { icon: "👗", label: "Fashion & Clothing" },
   { icon: "🍔", label: "Food & Beverages" },
-  { icon: "🔧", label: "Services" },
   { icon: "📚", label: "Education" },
   { icon: "💼", label: "Jobs" },
   { icon: "🏥", label: "Health & Medical" },
   { icon: "🎉", label: "Events" },
 ];
 
-const PRIVACY_OPTIONS = [
-  { value: "public", label: "Public", icon: Globe },
-  { value: "connections", label: "Connections", icon: Users },
-  { value: "groups", label: "Groups", icon: UserCheck },
-  { value: "only_me", label: "Only Me", icon: Lock },
+const PRIVACY_OPTIONS: { value: PrivacyOption; label: string; icon: any; desc: string }[] = [
+  { value: "public", label: "Public", icon: Globe, desc: "Visible to all users in geofence" },
+  { value: "connections", label: "Connections", icon: Users, desc: "Visible only to your connections" },
+  { value: "groups", label: "Groups", icon: UserCheck, desc: "Visible to members of your groups" },
+  { value: "only_me", label: "Only Me", icon: Lock, desc: "Private draft for your eyes only" },
 ];
 
-const CreatePost = ({ onPost }: CreatePostProps) => {
+const EXPIRY_PRESETS = [
+  { label: "24 Hours (Default)", hours: 24 },
+  { label: "3 Days", hours: 72 },
+  { label: "7 Days", hours: 168 },
+  { label: "14 Days", hours: 336 },
+  { label: "30 Days", hours: 720 },
+];
+
+export const CreatePost = ({ onPost }: CreatePostProps) => {
   const [expanded, setExpanded] = useState(false);
   const [text, setText] = useState("");
-  const [mediaFiles, setMediaFiles] = useState<{ type: "image" | "video"; url: string; file: File }[]>([]);
+  const [mediaFiles, setMediaFiles] = useState<
+    (NeedMedia & { file?: File })[]
+  >([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
 
   // Categories
   const [catOpen, setCatOpen] = useState(false);
-  const [selectedCats, setSelectedCats] = useState<string[]>([]);
+  const [selectedCats, setSelectedCats] = useState<string[]>([USER_INDUSTRY]);
 
-  // Privacy / Connections
-  const [privacy, setPrivacy] = useState("public");
+  // Privacy
+  const [privacy, setPrivacy] = useState<PrivacyOption>("public");
 
-  // Choose Connections modal
-  const [connModalOpen, setConnModalOpen] = useState(false);
-  const [connOption, setConnOption] = useState<"all" | "except" | "only">("all");
-  const [connExcept, setConnExcept] = useState("");
-  const [connOnly, setConnOnly] = useState("");
-
-  // Expires in
+  // Expiry Day & Time (DEFAULT IS 24 HOURS)
   const [expiresOpen, setExpiresOpen] = useState(false);
-  const [expiresValue, setExpiresValue] = useState("1");
-  const [expiresUnit, setExpiresUnit] = useState("Hour");
+  const [selectedExpiryHours, setSelectedExpiryHours] = useState<number>(24);
+  const [customDays, setCustomDays] = useState("1");
+  const [customHours, setCustomHours] = useState("0");
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // Media alt editor modal
+  const [editingAltIndex, setEditingAltIndex] = useState<number | null>(null);
+  const [altTextDraft, setAltTextDraft] = useState("");
+
+  const handleMediaSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
-    const newMedia = Array.from(files).map((file) => ({
-      type: file.type.startsWith("video") ? "video" as const : "image" as const,
-      url: URL.createObjectURL(file),
-      file,
-    }));
-    setMediaFiles((prev) => [...prev, ...newMedia]);
+    if (!files || files.length === 0) return;
+
+    const newItems: (NeedMedia & { file?: File })[] = Array.from(files).map((file) => {
+      const isVideo = file.type.startsWith("video");
+      const isImage = file.type.startsWith("image");
+      const type: NeedMedia["type"] = isVideo ? "video" : isImage ? "image" : "document";
+
+      return {
+        type,
+        url: URL.createObjectURL(file),
+        name: file.name,
+        size: `${(file.size / 1024 / 1024).toFixed(1)} MB`,
+        alt: isImage ? `${file.name.replace(/\.[^/.]+$/, "")} alt description` : undefined,
+        file,
+      };
+    });
+
+    setMediaFiles((prev) => [...prev, ...newItems]);
     e.target.value = "";
   };
 
@@ -91,61 +134,104 @@ const CreatePost = ({ onPost }: CreatePostProps) => {
     });
   };
 
+  const openAltEditor = (index: number) => {
+    setEditingAltIndex(index);
+    setAltTextDraft(mediaFiles[index].alt || "");
+  };
+
+  const saveAltText = () => {
+    if (editingAltIndex !== null) {
+      setMediaFiles((prev) =>
+        prev.map((item, i) =>
+          i === editingAltIndex ? { ...item, alt: altTextDraft.trim() } : item
+        )
+      );
+      setEditingAltIndex(null);
+      toast.success("Image alt description saved for keyword search!");
+    }
+  };
+
   const toggleCategory = (cat: string) => {
     setSelectedCats((prev) =>
       prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
     );
   };
 
-  const privacyLabel = PRIVACY_OPTIONS.find((p) => p.value === privacy);
-  const PrivacyIcon = privacyLabel?.icon || Globe;
+  const privacyConfig = PRIVACY_OPTIONS.find((p) => p.value === privacy) || PRIVACY_OPTIONS[0];
+  const PrivacyIcon = privacyConfig.icon;
 
-  const handleSubmit = () => {
-    if (!text.trim() && mediaFiles.length === 0) return;
-    const expiresStr = expiresValue && expiresUnit ? `${expiresValue} ${expiresUnit}` : undefined;
+  const userName = localStorage.getItem("kiloneed_user_name") || "John Doe";
+  const userAvatar = localStorage.getItem("kiloneed_avatar") || "";
+  const initials =
+    userName
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "JD";
+
+  const handlePost = () => {
+    if (!text.trim() && mediaFiles.length === 0) {
+      toast.error("Please enter a description or attach media to post your need.");
+      return;
+    }
+
     onPost({
-      id: Date.now(),
       text: text.trim(),
-      media: mediaFiles.map(({ type, url }) => ({ type, url })),
-      author: "You",
-      avatar: "YO",
-      location: "Your Location",
-      postedAt: "Just now",
-      categories: selectedCats.length > 0 ? selectedCats : undefined,
+      media: mediaFiles.map(({ type, url, name, size, alt }) => ({
+        type,
+        url,
+        name,
+        size,
+        alt,
+      })),
+      categories: selectedCats.length > 0 ? selectedCats : [USER_INDUSTRY],
       privacy,
-      expiresIn: expiresStr,
+      expiresInHours: selectedExpiryHours,
     });
+
+    toast.success("Your need was published! Added to bottom of feed.");
     setText("");
     setMediaFiles([]);
-    setSelectedCats([]);
+    setSelectedCats([USER_INDUSTRY]);
     setPrivacy("public");
-    setExpiresValue("1");
-    setExpiresUnit("Hour");
+    setSelectedExpiryHours(24); // Reset to default 24 hours
     setExpanded(false);
   };
 
   return (
     <>
-      <div className="gradient-card rounded-xl border border-border shadow-card sm:rounded-2xl">
-        {/* Collapsed / Expand trigger */}
+      <div className="gradient-card rounded-2xl border border-border/80 shadow-card bg-card overflow-hidden">
+        {/* Collapsed / Prompt header */}
         <div
-          className="flex items-center gap-3 p-3 cursor-pointer sm:p-4"
+          className="flex items-center gap-3 p-3.5 cursor-pointer sm:p-4"
           onClick={() => !expanded && setExpanded(true)}
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full gradient-blue text-xs font-bold text-primary-foreground sm:h-10 sm:w-10">
-            YO
-          </div>
+          <Avatar className="h-10 w-10 shrink-0 ring-1 ring-border shadow-xs">
+            <AvatarImage src={userAvatar} alt={userName} className="object-cover" />
+            <AvatarFallback className="gradient-blue text-xs font-bold text-primary-foreground">
+              {initials}
+            </AvatarFallback>
+          </Avatar>
+
           {!expanded ? (
-            <div className="flex-1 rounded-full border border-border bg-secondary/50 px-4 py-2 text-sm text-muted-foreground">
-              What do you need...
+            <div className="flex-1 rounded-full border border-border bg-muted/40 hover:bg-muted/70 px-4 py-1.5 text-xs sm:text-sm text-muted-foreground flex items-center justify-between transition-colors gap-2">
+              <span className="truncate">What do you need? Post a request...</span>
+              <div className="h-7 w-7 rounded-full gradient-blue flex items-center justify-center text-primary-foreground shrink-0 shadow-xs">
+                <Send className="h-3.5 w-3.5 -ml-0.5" />
+              </div>
             </div>
           ) : (
             <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between mb-1 text-[11px] text-muted-foreground">
+                <span className="font-semibold text-foreground">Create a New Need</span>
+                <span className="text-primary font-medium">Default expiry: 24 hours</span>
+              </div>
               <textarea
                 autoFocus
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="What do you need..."
+                placeholder="Describe exactly what product, service, or assistance you need..."
                 rows={3}
                 className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground resize-none focus:outline-none leading-relaxed"
               />
@@ -161,287 +247,391 @@ const CreatePost = ({ onPost }: CreatePostProps) => {
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden"
             >
-              {/* Media previews */}
+              {/* Media Previews (Images, Videos, Documents) */}
               {mediaFiles.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 px-3 pb-2 sm:px-4">
-                  {mediaFiles.map((media, i) => (
-                    <div key={i} className="relative group rounded-lg overflow-hidden border border-border">
-                      {media.type === "image" ? (
-                        <img src={media.url} alt="" className="h-16 w-16 object-cover sm:h-20 sm:w-20" />
-                      ) : (
-                        <video src={media.url} className="h-16 w-16 object-cover sm:h-20 sm:w-20" />
-                      )}
-                      <button
-                        onClick={() => removeMedia(i)}
-                        className="absolute top-0.5 right-0.5 p-0.5 rounded-full bg-background/80 text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                <div className="px-3.5 pb-2.5 sm:px-4 space-y-2">
+                  <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                    <Paperclip className="h-3 w-3" />
+                    Attached Media & Docs ({mediaFiles.length})
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {mediaFiles.map((media, i) => (
+                      <div
+                        key={i}
+                        className="relative group rounded-xl overflow-hidden border border-border bg-muted/40 p-1 flex items-center gap-2 max-w-xs"
                       >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+                        {media.type === "image" ? (
+                          <div className="relative">
+                            <img
+                              src={media.url}
+                              alt={media.alt || ""}
+                              className="h-16 w-16 rounded-lg object-cover"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => openAltEditor(i)}
+                              title="Set Image Alt Text for Search"
+                              className="absolute bottom-0.5 left-0.5 bg-black/80 text-white text-[9px] px-1 rounded hover:bg-primary transition-colors"
+                            >
+                              Alt
+                            </button>
+                          </div>
+                        ) : media.type === "video" ? (
+                          <div className="h-16 w-16 rounded-lg bg-black flex items-center justify-center text-white shrink-0">
+                            <Video className="h-6 w-6 text-primary" />
+                          </div>
+                        ) : (
+                          <div className="h-16 w-16 rounded-lg bg-primary/10 flex flex-col items-center justify-center text-primary shrink-0 p-1">
+                            <FileText className="h-5 w-5" />
+                            <span className="text-[8px] font-bold uppercase mt-0.5">DOC</span>
+                          </div>
+                        )}
+
+                        <div className="flex-1 min-w-0 pr-6">
+                          <p className="text-[11px] font-semibold text-foreground truncate">
+                            {media.name || (media.type === "image" ? "Image attachment" : "Video")}
+                          </p>
+                          <p className="text-[9px] text-muted-foreground">{media.size || "1 MB"}</p>
+                          {media.alt && (
+                            <p className="text-[9px] text-primary truncate">Alt: {media.alt}</p>
+                          )}
+                        </div>
+
+                        <button
+                          onClick={() => removeMedia(i)}
+                          className="absolute top-1 right-1 p-1 rounded-full bg-background/90 text-foreground hover:bg-destructive hover:text-white transition-colors"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Selected categories chips */}
-              {selectedCats.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 px-3 pb-2 sm:px-4">
-                  {selectedCats.map((cat) => (
-                    <span
-                      key={cat}
-                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary"
+              {/* Selected Categories Chips */}
+              <div className="px-3.5 pb-2 sm:px-4 flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-muted-foreground">
+                  Categories:
+                </span>
+                {selectedCats.map((cat) => (
+                  <span
+                    key={cat}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-2.5 py-0.5 text-[11px] font-semibold text-primary"
+                  >
+                    {cat}
+                    <button
+                      type="button"
+                      onClick={() => toggleCategory(cat)}
+                      className="hover:text-destructive"
                     >
-                      {cat}
-                      <button onClick={() => toggleCategory(cat)}>
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Action bar */}
-              <div className="flex flex-wrap items-center gap-1 border-t border-border px-2 py-2 sm:px-3 sm:gap-0">
-                {/* Add Media */}
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))}
                 <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:bg-secondary sm:px-3 sm:text-xs"
-                >
-                  <Paperclip className="h-3.5 w-3.5" />
-                  Add Media
-                </button>
-
-                {/* Categories */}
-                <button
+                  type="button"
                   onClick={() => setCatOpen(true)}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:bg-secondary sm:px-3 sm:text-xs"
+                  className="text-[11px] font-semibold text-primary hover:underline"
                 >
-                  <Search className="h-3.5 w-3.5" />
-                  Categories
+                  + Add more
+                </button>
+              </div>
+
+              {/* Action Toolbar */}
+              <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2.5 sm:px-4 bg-muted/20">
+                {/* 1. Add Media (Images & Videos) */}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-muted transition-colors"
+                >
+                  <Image className="h-4 w-4 text-primary" />
+                  <span>Media</span>
                 </button>
 
-                {/* Connections / Privacy dropdown */}
+                {/* 2. Add Documents */}
+                <button
+                  type="button"
+                  onClick={() => docInputRef.current?.click()}
+                  className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-muted transition-colors"
+                >
+                  <FileText className="h-4 w-4 text-emerald-500" />
+                  <span>Document</span>
+                </button>
+
+                {/* 3. Categories button */}
+                <button
+                  type="button"
+                  onClick={() => setCatOpen(true)}
+                  className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-muted transition-colors"
+                >
+                  <Tag className="h-4 w-4 text-purple-500" />
+                  <span>Categories ({selectedCats.length})</span>
+                </button>
+
+                {/* 4. Privacy Dropdown (Public, Connections, Groups, Only Me) */}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
-                      className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:bg-secondary sm:px-3 sm:text-xs"
+                      type="button"
+                      className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-muted transition-colors"
                     >
-                      <PrivacyIcon className="h-3.5 w-3.5" />
-                      {privacyLabel?.label || "Connections"}
-                      <ChevronDown className="h-3 w-3" />
+                      <PrivacyIcon className="h-4 w-4 text-blue-500" />
+                      <span>{privacyConfig.label}</span>
+                      <ChevronDown className="h-3 w-3 text-muted-foreground" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" side="top" className="min-w-[150px]">
+                  <DropdownMenuContent align="start" side="top" className="w-56 p-1 rounded-xl">
                     {PRIVACY_OPTIONS.map((opt) => {
                       const Icon = opt.icon;
                       return (
                         <DropdownMenuItem
                           key={opt.value}
-                          onClick={() => {
-                            setPrivacy(opt.value);
-                            if (opt.value === "connections") {
-                              setTimeout(() => setConnModalOpen(true), 150);
-                            }
-                          }}
-                          className={`flex items-center gap-2 text-xs ${
-                            privacy === opt.value ? "bg-primary/10 text-primary font-semibold" : ""
+                          onClick={() => setPrivacy(opt.value)}
+                          className={`flex items-start gap-2.5 p-2 rounded-lg cursor-pointer ${
+                            privacy === opt.value
+                              ? "bg-primary/10 text-primary font-semibold"
+                              : ""
                           }`}
                         >
-                          <Icon className="h-3.5 w-3.5" />
-                          {opt.label}
+                          <Icon className="h-4 w-4 shrink-0 mt-0.5" />
+                          <div>
+                            <div className="text-xs font-semibold">{opt.label}</div>
+                            <div className="text-[10px] text-muted-foreground">{opt.desc}</div>
+                          </div>
                         </DropdownMenuItem>
                       );
                     })}
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                {/* Expires in */}
+                {/* 5. Expiry Day & Time (DEFAULT 24 HOURS) */}
                 <button
+                  type="button"
                   onClick={() => setExpiresOpen(true)}
-                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-muted-foreground transition-colors hover:bg-secondary sm:px-3 sm:text-xs"
+                  className="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-foreground/80 hover:bg-muted transition-colors"
                 >
-                  <Clock className="h-3.5 w-3.5" />
-                  Expires in
+                  <Clock className="h-4 w-4 text-amber-500" />
+                  <span>
+                    {selectedExpiryHours === 24
+                      ? "Expires in 24h (Default)"
+                      : `Expires in ${selectedExpiryHours}h`}
+                  </span>
                 </button>
 
                 {/* Spacer */}
                 <div className="flex-1" />
 
-                {/* Post button */}
-                <button
-                  onClick={handleSubmit}
+                {/* 6. Post Button */}
+                <Button
+                  onClick={handlePost}
                   disabled={!text.trim() && mediaFiles.length === 0}
-                  className="flex items-center justify-center gap-1.5 rounded-lg gradient-blue px-4 py-1.5 text-xs font-bold text-primary-foreground shadow-glow transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 sm:text-sm"
+                  className="gradient-blue text-primary-foreground font-bold text-xs h-9 px-4 rounded-xl shadow-glow gap-1.5"
                 >
-                  Post
-                </button>
+                  <Send className="h-3.5 w-3.5" />
+                  Post Need
+                </Button>
               </div>
 
-              {/* Collapse button */}
-              <div className="flex justify-center pb-1">
+              {/* Collapse bar */}
+              <div className="flex justify-center py-1 bg-muted/10">
                 <button
+                  type="button"
                   onClick={() => setExpanded(false)}
-                  className="text-[10px] text-muted-foreground hover:text-foreground transition-colors"
+                  className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1"
                 >
-                  <ChevronUp className="h-4 w-4" />
+                  <ChevronUp className="h-3.5 w-3.5" /> Collapse
                 </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
+        {/* Hidden inputs for media */}
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*,video/*"
           multiple
           hidden
-          onChange={handleFileSelect}
+          onChange={handleMediaSelect}
+        />
+        <input
+          ref={docInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.txt,.xls,.xlsx"
+          multiple
+          hidden
+          onChange={handleMediaSelect}
         />
       </div>
 
-      {/* Categories Modal */}
+      {/* Categories Multi-Select Dialog */}
       <Dialog open={catOpen} onOpenChange={setCatOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md rounded-2xl p-5">
           <DialogHeader>
-            <DialogTitle>Select Categories</DialogTitle>
+            <DialogTitle className="text-base font-bold">Select Need Categories</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-wrap gap-2 py-3">
-            {selectedCats.map((cat) => {
-              const c = CATEGORIES.find((cc) => cc.label === cat);
+          <p className="text-xs text-muted-foreground">
+            You can select multiple industries & categories to help relevant people discover your need.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2 py-3">
+            {CATEGORIES.map((cat) => {
+              const isSelected = selectedCats.includes(cat.label);
               return (
-                <span
-                  key={cat}
-                  className="inline-flex items-center gap-1 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs font-medium text-foreground"
+                <button
+                  key={cat.label}
+                  type="button"
+                  onClick={() => toggleCategory(cat.label)}
+                  className={`flex items-center gap-2 p-2.5 rounded-xl border text-xs font-semibold transition-all ${
+                    isSelected
+                      ? "gradient-blue text-primary-foreground border-transparent shadow-xs"
+                      : "border-border hover:bg-muted/50 text-foreground"
+                  }`}
                 >
-                  {c?.icon} {cat}
-                  <button onClick={() => toggleCategory(cat)}>
-                    <X className="h-3 w-3 text-muted-foreground" />
-                  </button>
-                </span>
+                  <span>{cat.icon}</span>
+                  <span className="truncate">{cat.label}</span>
+                </button>
               );
             })}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            {CATEGORIES.filter((c) => !selectedCats.includes(c.label)).map((cat) => (
-              <button
-                key={cat.label}
-                onClick={() => toggleCategory(cat.label)}
-                className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
-              >
-                <span>{cat.icon}</span>
-                {cat.label}
-              </button>
-            ))}
-          </div>
-          <button
+
+          <Button
             onClick={() => setCatOpen(false)}
-            className="mt-3 w-full rounded-lg gradient-blue py-2.5 text-sm font-bold text-primary-foreground"
+            className="w-full gradient-blue text-primary-foreground font-bold rounded-xl h-10"
           >
-            Set Category
-          </button>
+            Done ({selectedCats.length} selected)
+          </Button>
         </DialogContent>
       </Dialog>
 
-      {/* Choose Connections Modal */}
-      <Dialog open={connModalOpen} onOpenChange={setConnModalOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-md">
-          <DialogHeader>
-            <DialogTitle>Choose Connections</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-3">
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="radio"
-                name="conn"
-                checked={connOption === "all"}
-                onChange={() => setConnOption("all")}
-                className="accent-primary h-4 w-4"
-              />
-              <span className="text-sm font-medium text-foreground">All Connections</span>
-            </label>
-            <div>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="radio"
-                  name="conn"
-                  checked={connOption === "except"}
-                  onChange={() => setConnOption("except")}
-                  className="accent-primary h-4 w-4"
-                />
-                <span className="text-sm font-medium text-foreground">All Connections Except</span>
-              </label>
-              {connOption === "except" && (
-                <input
-                  value={connExcept}
-                  onChange={(e) => setConnExcept(e.target.value)}
-                  placeholder="Type names to exclude..."
-                  className="mt-2 ml-7 w-[calc(100%-1.75rem)] rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-              )}
-            </div>
-            <div>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input
-                  type="radio"
-                  name="conn"
-                  checked={connOption === "only"}
-                  onChange={() => setConnOption("only")}
-                  className="accent-primary h-4 w-4"
-                />
-                <span className="text-sm font-medium text-foreground">Only these Connections</span>
-              </label>
-              {connOption === "only" && (
-                <input
-                  value={connOnly}
-                  onChange={(e) => setConnOnly(e.target.value)}
-                  placeholder="Type names to include..."
-                  className="mt-2 ml-7 w-[calc(100%-1.75rem)] rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                />
-              )}
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              onClick={() => setConnModalOpen(false)}
-              className="rounded-lg gradient-blue px-5 py-2.5 text-sm font-bold text-primary-foreground"
-            >
-              Set Privacy
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Expires In Modal */}
+      {/* Expiry Day & Time Dialog (Default 24 Hours) */}
       <Dialog open={expiresOpen} onOpenChange={setExpiresOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl p-5">
           <DialogHeader>
-            <DialogTitle>Expire in</DialogTitle>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Clock className="h-4 w-4 text-primary" />
+              Choose Expiry Day & Time
+            </DialogTitle>
           </DialogHeader>
-          <div className="flex items-center gap-3 py-4">
-            <input
-              type="number"
-              min="1"
-              value={expiresValue}
-              onChange={(e) => setExpiresValue(e.target.value)}
-              className="w-20 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-            />
-            <select
-              value={expiresUnit}
-              onChange={(e) => setExpiresUnit(e.target.value)}
-              className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-            >
-              <option>Hour</option>
-              <option>Day</option>
-              <option>Week</option>
-              <option>Month</option>
-            </select>
+          <p className="text-xs text-muted-foreground">
+            Needs automatically expire and stop showing in feeds once the expiry window is reached. Default is 24 hours.
+          </p>
+
+          {/* Quick presets */}
+          <div className="space-y-2 py-3">
+            <label className="text-xs font-bold text-foreground">Select Preset Duration</label>
+            <div className="space-y-1.5">
+              {EXPIRY_PRESETS.map((preset) => (
+                <label
+                  key={preset.hours}
+                  className={`flex items-center justify-between p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                    selectedExpiryHours === preset.hours
+                      ? "border-primary bg-primary/10 font-bold text-primary"
+                      : "border-border hover:bg-muted text-foreground"
+                  }`}
+                >
+                  <span>{preset.label}</span>
+                  <input
+                    type="radio"
+                    name="expiry"
+                    checked={selectedExpiryHours === preset.hours}
+                    onChange={() => setSelectedExpiryHours(preset.hours)}
+                    className="accent-primary"
+                  />
+                </label>
+              ))}
+            </div>
+
+            {/* Custom Input */}
+            <div className="pt-2 border-t border-border">
+              <label className="text-xs font-bold text-foreground block mb-1.5">
+                Or Custom Duration
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="flex-1">
+                  <Input
+                    type="number"
+                    min="1"
+                    max="60"
+                    value={customDays}
+                    onChange={(e) => {
+                      setCustomDays(e.target.value);
+                      const d = parseInt(e.target.value) || 1;
+                      setSelectedExpiryHours(d * 24);
+                    }}
+                    placeholder="Days"
+                    className="h-9 text-xs rounded-xl"
+                  />
+                  <span className="text-[10px] text-muted-foreground">Days</span>
+                </div>
+                <div className="flex-1">
+                  <Input
+                    type="number"
+                    min="0"
+                    max="23"
+                    value={customHours}
+                    onChange={(e) => {
+                      setCustomHours(e.target.value);
+                      const d = parseInt(customDays) || 0;
+                      const h = parseInt(e.target.value) || 0;
+                      setSelectedExpiryHours(d * 24 + h);
+                    }}
+                    placeholder="Hours"
+                    className="h-9 text-xs rounded-xl"
+                  />
+                  <span className="text-[10px] text-muted-foreground">Hours</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <button
+
+          <Button
             onClick={() => setExpiresOpen(false)}
-            className="w-full rounded-lg gradient-blue py-2.5 text-sm font-bold text-primary-foreground"
+            className="w-full gradient-blue text-primary-foreground font-bold rounded-xl h-10"
           >
-            Save
-          </button>
+            Save Expiry Window
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* Image Alt Editor Modal (Enables searching by image alt!) */}
+      <Dialog
+        open={editingAltIndex !== null}
+        onOpenChange={(op) => !op && setEditingAltIndex(null)}
+      >
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl p-5">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">Image Alt Description</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground">
+            Describe what's in the image. This text is used when users search for needs using keywords!
+          </p>
+          <Input
+            value={altTextDraft}
+            onChange={(e) => setAltTextDraft(e.target.value)}
+            placeholder="e.g. Brand new Dell PowerEdge server motherboard"
+            className="h-10 text-xs rounded-xl mt-2"
+          />
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setEditingAltIndex(null)}
+              className="rounded-xl text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={saveAltText}
+              className="gradient-blue text-primary-foreground rounded-xl text-xs font-bold"
+            >
+              Save Alt Text
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </>

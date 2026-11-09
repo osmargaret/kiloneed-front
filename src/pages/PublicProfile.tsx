@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/AppSidebar";
+import { MobileLayout } from "@/components/MobileLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -77,18 +76,8 @@ export default function PublicProfile() {
   ].filter(Boolean) as string[];
 
   return (
-    <SidebarProvider>
-      <div className="min-h-screen flex w-full bg-background">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="h-14 flex items-center border-b border-border px-3 sm:px-4 gap-3 bg-card">
-            <SidebarTrigger />
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)} className="shrink-0"><ArrowLeft className="h-4 w-4" /></Button>
-            <h1 className="text-lg font-semibold text-foreground truncate">Profile</h1>
-          </header>
-
-          <main className="flex-1 overflow-y-auto">
-            <div className="bg-gradient-to-r from-primary/20 to-accent/30 p-4 sm:p-6 md:p-10">
+    <MobileLayout title={profile.name || "Profile"} showBack>
+      <div className="bg-gradient-to-r from-primary/20 to-accent/30 p-4 sm:p-6 md:p-10">
               <div className="max-w-4xl mx-auto flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
                 <Avatar className="h-20 w-20 sm:h-24 sm:w-24 border-4 border-background shadow-lg shrink-0">
                   <AvatarFallback className="bg-primary text-primary-foreground text-xl sm:text-2xl font-bold">{profile.avatar}</AvatarFallback>
@@ -201,9 +190,6 @@ export default function PublicProfile() {
                 </TabsContent>
               </Tabs>
             </div>
-          </main>
-        </div>
-      </div>
-    </SidebarProvider>
+    </MobileLayout>
   );
 }

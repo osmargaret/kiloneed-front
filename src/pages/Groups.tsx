@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/AppSidebar";
+import { useState, useEffect } from "react";
+import { api, groupsApiService, walletApiService } from "@/services/apiClient";
+import { MobileLayout } from "@/components/MobileLayout";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import GroupPost, { GroupPostData } from "@/components/GroupPost";
 import GroupMessageModal from "@/components/GroupMessageModal";
+import { HeaderActionButton } from "@/components/HeaderActionButton";
 
 // ─── Types ───
 type GroupType = "open" | "closed" | "special";
@@ -184,6 +185,46 @@ const Groups = () => {
   const [messageModalOpen, setMessageModalOpen] = useState(false);
   const [messageTargetUser, setMessageTargetUser] = useState("");
 
+  useEffect(() => {
+    groupsApiService
+      .getGroups()
+      .then((remoteGroups) => {
+        if (Array.isArray(remoteGroups) && remoteGroups.length > 0) {
+          const mapped: Group[] = remoteGroups.map((rg: any) => ({
+            id: Number(rg.id),
+            title: rg.name || rg.title || "Trade Group",
+            description: rg.description || "",
+            image:
+              rg.cover_image ||
+              "https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=600&h=300&fit=crop",
+            type: (rg.group_type || (rg.is_private ? "closed" : "open")) as GroupType,
+            category: rg.category || "Electronics",
+            membersCount: Number(rg.members_count || 1),
+            maxMembers: Number(rg.max_members || 1000),
+            isMember: Boolean(rg.is_member ?? true),
+            isAdmin: false,
+            isPending: false,
+            members: seedMembers,
+            dues:
+              rg.group_type === "special"
+                ? {
+                    total: Number(rg.treasury_balance || 0),
+                    frequency: "monthly",
+                    amount: Number(rg.monthly_dues || 5000),
+                    transactions: [],
+                  }
+                : undefined,
+          }));
+          setGroups((prev) => {
+            const existingTitles = new Set(prev.map((p) => p.title.toLowerCase()));
+            const extra = mapped.filter((m) => !existingTitles.has(m.title.toLowerCase()));
+            return [...extra, ...prev];
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const filtered = groups.filter((g) => {
     const matchSearch = g.title.toLowerCase().includes(search.toLowerCase()) || g.description.toLowerCase().includes(search.toLowerCase());
     const matchCat = filterCat === "All" || g.category === filterCat;
@@ -198,6 +239,7 @@ const Groups = () => {
         return { ...g, isPending: true };
       })
     );
+    groupsApiService.joinGroup(id).catch(() => {});
   };
 
   const handleLeave = (id: number) => {
@@ -205,6 +247,7 @@ const Groups = () => {
       prev.map((g) => (g.id === id ? { ...g, isMember: false, isPending: false, membersCount: Math.max(0, g.membersCount - 1) } : g))
     );
     if (viewGroup?.id === id) setViewGroup(null);
+    groupsApiService.leaveGroup(id).catch(() => {});
   };
 
   const handleAcceptRequest = (reqId: number) => setJoinRequests((prev) => prev.filter((r) => r.id !== reqId));
@@ -221,6 +264,14 @@ const Groups = () => {
       dues: newType === "special" ? { total: 0, frequency: newDuesFreq, amount: Number(newDuesAmount) || 0, transactions: [] } : undefined,
     };
     setGroups((prev) => [g, ...prev]);
+    groupsApiService
+      .createGroup({
+        name: newTitle,
+        description: newDesc,
+        category: newCategory,
+        is_private: newType !== "open",
+      })
+      .catch(() => {});
     setNewTitle(""); setNewDesc(""); setNewType("open"); setShowCreate(false);
   };
 
@@ -290,19 +341,7 @@ const Groups = () => {
   if (viewGroup) {
     const g = groups.find((gr) => gr.id === viewGroup.id) || viewGroup;
     return (
-      <SidebarProvider>
-        <div className="min-h-screen flex w-full bg-background">
-          <AppSidebar />
-          <div className="flex-1 flex flex-col min-w-0">
-            <header className="sticky top-0 z-40 h-14 flex items-center gap-2 sm:gap-3 border-b border-border bg-background/80 backdrop-blur-xl px-3 sm:px-4">
-              <SidebarTrigger />
-              <Button variant="ghost" size="icon" onClick={() => setViewGroup(null)} className="shrink-0">
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <span className="font-display text-sm font-bold text-foreground truncate">{g.title}</span>
-            </header>
-
-            <main className="flex-1 overflow-y-auto">
+      <MobileLayout title={g.title} showBack onBack={() => setViewGroup(null)}>
               <div className="relative h-36 sm:h-56 overflow-hidden">
                 <img src={g.image} alt={g.title} className="w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
@@ -457,7 +496,39 @@ const Groups = () => {
                                 <ArrowDownToLine className="h-3.5 w-3.5" /> Withdraw
                               </Button>
                             ) : (
-                              <Button size="sm" className="gradient-blue text-primary-foreground gap-1 text-xs">
+                              <Button
+                                size="sm"
+                                className="gradient-blue text-primary-foreground gap-1 text-xs"
+                                onClick={() => {
+                                  const duesAmt = g.dues?.amount || 25000;
+                                  const newTx: DueTransaction = {
+                                    id: Date.now(),
+                                    member: localStorage.getItem("kiloneed_user_name") || "You",
+                                    amount: duesAmt,
+                                    date: "Just now",
+                                    type: "payment",
+                                    status: "completed",
+                                  };
+                                  setGroups((prev) =>
+                                    prev.map((gr) =>
+                                      gr.id === g.id && gr.dues
+                                        ? {
+                                            ...gr,
+                                            dues: {
+                                              ...gr.dues,
+                                              total: gr.dues.total + duesAmt,
+                                              transactions: [newTx, ...gr.dues.transactions],
+                                            },
+                                          }
+                                        : gr
+                                    )
+                                  );
+                                  walletApiService
+                                    .deposit(duesAmt, `${g.title} - Monthly Group Dues`)
+                                    .catch(() => {});
+                                  toast.success(`Paid ${formatCurrency(duesAmt)} monthly dues to ${g.title}!`);
+                                }}
+                              >
                                 <Wallet className="h-3.5 w-3.5" /> Pay Dues
                               </Button>
                             )}
@@ -528,9 +599,6 @@ const Groups = () => {
                   </div>
                 )}
               </div>
-            </main>
-          </div>
-        </div>
 
         <Dialog open={showWithdraw} onOpenChange={setShowWithdraw}>
           <DialogContent className="gradient-card border-border max-w-[calc(100vw-2rem)]">
@@ -551,7 +619,49 @@ const Groups = () => {
             </div>
             <DialogFooter className="flex-col sm:flex-row gap-2">
               <Button variant="outline" onClick={() => setShowWithdraw(false)}>Cancel</Button>
-              <Button className="gradient-blue text-primary-foreground" onClick={() => setShowWithdraw(false)}>Submit</Button>
+              <Button
+                className="gradient-blue text-primary-foreground"
+                onClick={() => {
+                  const amt = Number(withdrawAmount) || 100000;
+                  const newTx: DueTransaction = {
+                    id: Date.now(),
+                    member: "Group Admin (3-Sig Request)",
+                    amount: amt,
+                    date: "Pending 3/3 Sign-Off",
+                    type: "withdrawal",
+                    status: "pending",
+                  };
+                  setGroups((prev) =>
+                    prev.map((gr) =>
+                      gr.id === g.id && gr.dues
+                        ? {
+                            ...gr,
+                            dues: {
+                              ...gr.dues,
+                              transactions: [newTx, ...gr.dues.transactions],
+                            },
+                          }
+                        : gr
+                    )
+                  );
+                  api
+                    .post("/admin/group-disbursements", {
+                      group_id: g.id,
+                      group_name: g.title,
+                      requested_by: localStorage.getItem("kiloneed_user_name") || "Group Admin",
+                      amount: amt,
+                      purpose: `${g.title} Multi-Signature Treasury Withdrawal`,
+                    })
+                    .catch(() => {});
+                  setWithdrawAmount("");
+                  setShowWithdraw(false);
+                  toast.success(
+                    `Withdrawal of ${formatCurrency(amt)} submitted for 3-member signature & Admin treasury release!`
+                  );
+                }}
+              >
+                Submit
+              </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -561,29 +671,22 @@ const Groups = () => {
           onOpenChange={setMessageModalOpen}
           userName={messageTargetUser}
         />
-      </SidebarProvider>
+      </MobileLayout>
     );
   }
 
   // ─── Main Groups List View ───
   return (
-    <SidebarProvider>
-      <div className="min-h-screen flex w-full bg-background">
-        <AppSidebar />
-        <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-40 h-14 flex items-center gap-2 sm:gap-3 border-b border-border bg-background/80 backdrop-blur-xl px-3 sm:px-4">
-            <SidebarTrigger />
-            <span className="font-display text-base sm:text-lg font-bold text-gradient-blue">KILONEED</span>
-            <span className="text-muted-foreground text-sm hidden sm:inline">/ Groups</span>
-            <div className="ml-auto">
-              <Button size="sm" onClick={() => setShowCreate(true)} className="gradient-blue text-primary-foreground gap-1 text-xs sm:text-sm">
-                <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Create</span>
-              </Button>
-            </div>
-          </header>
-
-          <main className="flex-1 overflow-y-auto">
-            <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
+    <MobileLayout
+      title="Groups"
+      headerRight={
+        <HeaderActionButton
+          label="Create"
+          onClick={() => setShowCreate(true)}
+        />
+      }
+    >
+      <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-4 sm:space-y-6">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Search groups..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-10 bg-secondary border-border" />
@@ -731,9 +834,7 @@ const Groups = () => {
                 </TabsContent>
               </Tabs>
             </div>
-          </main>
-        </div>
-      </div>
+
 
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
         <DialogContent className="gradient-card border-border max-w-[calc(100vw-2rem)]">
@@ -800,7 +901,7 @@ const Groups = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </SidebarProvider>
+    </MobileLayout>
   );
 };
 

@@ -4,6 +4,7 @@ import {
   Bookmark, Share2, Repeat2, ThumbsUp, MessageCircle,
   MapPin, Clock, User, ChevronDown, ChevronUp, Send,
 } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 interface Comment {
   id: number;
@@ -16,6 +17,7 @@ interface Need {
   id: number;
   author: string;
   avatar: string;
+  avatarUrl?: string;
   location: string;
   radius: string;
   text: string;
@@ -34,6 +36,7 @@ const mockNeeds: Need[] = [
     id: 1,
     author: "Adebayo Ogunlesi",
     avatar: "AO",
+    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
     location: "Ikeja, Lagos",
     radius: "5km",
     text: "I need a reliable electrician for a full rewiring job in a 3-bedroom flat. Must be available this weekend. Budget ₦80,000–₦120,000.",
@@ -52,6 +55,7 @@ const mockNeeds: Need[] = [
     id: 2,
     author: "Fatima Bello",
     avatar: "FB",
+    avatarUrl: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=150&auto=format&fit=crop&q=80",
     location: "Wuse, Abuja",
     radius: "10km",
     text: "Looking for a Samsung Galaxy S24 Ultra, 256GB, any colour. Must be brand new and sealed. Budget up to ₦750,000.",
@@ -69,6 +73,7 @@ const mockNeeds: Need[] = [
     id: 3,
     author: "Chinedu Okoro",
     avatar: "CO",
+    avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
     location: "GRA, Port Harcourt",
     radius: "3km",
     text: "Need a professional photographer for a product shoot. 50 items for an online store. Studio or on-location.",
@@ -110,9 +115,12 @@ const NeedCard = ({ need }: { need: Need }) => {
       {/* Header */}
       <div className="p-5 pb-0">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full gradient-blue flex items-center justify-center text-xs font-bold text-primary-foreground shrink-0">
-            {need.avatar}
-          </div>
+          <Avatar className="w-10 h-10 shrink-0 ring-1 ring-border shadow-xs">
+            <AvatarImage src={need.avatarUrl} alt={need.author} className="object-cover" />
+            <AvatarFallback className="gradient-blue text-xs font-bold text-primary-foreground">
+              {need.avatar || need.author.slice(0, 2).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-display font-semibold text-foreground text-sm">{need.author}</span>

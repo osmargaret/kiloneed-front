@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/AppSidebar";
+import { useState, useEffect } from "react";
+import { messagesApiService } from "@/services/apiClient";
+import { MobileLayout } from "@/components/MobileLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ArrowLeft, Send, AtSign, Clock, AlertTriangle, Package, ShoppingBag, VideoIcon } from "lucide-react";
+import { ArrowLeft, Send, AtSign, Clock, AlertTriangle, Package, ShoppingBag, VideoIcon, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import AttachmentMenu from "@/components/chat/AttachmentMenu";
 import VoiceRecorder from "@/components/chat/VoiceRecorder";
@@ -124,6 +124,23 @@ const Messages = () => {
   const [mentioning, setMentioning] = useState(false);
   const [attachedFile, setAttachedFile] = useState<{ file: File; type: "image" | "video" } | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
+  const [conversations, setConversations] =
+    useState<Record<string, MessageItem[]>>(mockConversations);
+
+  useEffect(() => {
+    messagesApiService
+      .getConversations()
+      .then((remoteConvs) => {
+        if (Array.isArray(remoteConvs) && remoteConvs.length > 0) {
+          remoteConvs.forEach((rc: any) => {
+            if (rc.last_message && selectedGuest) {
+              setConversations((prev) => prev);
+            }
+          });
+        }
+      })
+      .catch(() => {});
+  }, [selectedGuest]);
 
   const handleThreadClick = (thread: typeof mockNeedThreads[0] | typeof mockCommodityThreads[0]) => {
     if (thread.status === "expired") return;
@@ -159,7 +176,20 @@ const Messages = () => {
       toast.success(`${attachedFile.type === "image" ? "Image" : "Video"} sent!`);
       setAttachedFile(null);
     }
-    if (newMessage.trim()) {
+    if (newMessage.trim() && selectedGuest) {
+      const msgText = newMessage.trim();
+      const item: MessageItem = {
+        id: `m-${Date.now()}`,
+        sender: "You",
+        text: msgText,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        isMine: true,
+      };
+      setConversations((prev) => ({
+        ...prev,
+        [selectedGuest.id]: [...(prev[selectedGuest.id] || []), item],
+      }));
+      messagesApiService.sendMessage(1, msgText).catch(() => {});
       toast.success("Message sent!");
     }
     setNewMessage("");
@@ -190,225 +220,227 @@ const Messages = () => {
 
   const isDraft = selectedThread?.status === "draft";
   const threads = activeTab === "needs" ? mockNeedThreads : mockCommodityThreads;
-  const messages = selectedGuest ? mockConversations[selectedGuest.id] || [] : [];
+  const messages = selectedGuest ? conversations[selectedGuest.id] || [] : [];
 
-  return (
-    <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background">
-        <AppSidebar />
-        <main className="flex-1 flex flex-col">
-          {/* Header */}
-          <div className="border-b border-border px-3 sm:px-6 py-3 sm:py-4">
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              <SidebarTrigger />
-              {view !== "list" && (
-                <Button variant="ghost" size="icon" onClick={handleBack}>
-                  <ArrowLeft className="h-5 w-5" />
-                </Button>
-              )}
-              <h1 className="text-lg sm:text-2xl font-bold text-foreground truncate">
-                {view === "list" && "Messages"}
-                {view === "guests" && selectedThread?.title}
-                {view === "conversation" && selectedGuest?.name}
-              </h1>
-              {view === "conversation" && selectedThread && (
-              <Badge variant="outline" className="text-xs hidden sm:inline-flex">
-                  {selectedThread.type === "need" ? "Need" : "Commodity"}: {selectedThread.title}
-                </Badge>
-              )}
-              {view === "conversation" && (
-                <Button variant="outline" size="icon" className="ml-auto" onClick={handleVideoCall} title="Video call">
-                  <VideoIcon className="h-4 w-4" />
-                </Button>
-              )}
+  // Conversation view — full screen, hide bottom nav
+  if (view === "conversation" && selectedGuest) {
+    return (
+      <MobileLayout
+        title={selectedGuest.name}
+        showBack
+        onBack={handleBack}
+        hideBottomNav
+        headerRight={
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleVideoCall}>
+            <VideoIcon className="h-4 w-4" />
+          </Button>
+        }
+      >        <div className="flex flex-col h-full flex-1 min-h-0 justify-between">
+          {isDraft && (
+            <div className="bg-muted px-4 py-2 flex items-center gap-2 text-sm text-muted-foreground border-b border-border shrink-0">
+              <AlertTriangle className="h-4 w-4 text-destructive" />
+              Draft mode — messages hidden.
             </div>
-          </div>
-
-          <div className="flex-1 overflow-hidden">
-            {/* LIST VIEW */}
-            {view === "list" && (
-              <div className="p-3 sm:p-6 max-w-3xl mx-auto space-y-4">
-                <Tabs value={activeTab} onValueChange={setActiveTab}>
-                  <TabsList className="w-full grid grid-cols-2">
-                    <TabsTrigger value="needs" className="gap-2">
-                      <Package className="h-4 w-4" /> Needs
-                    </TabsTrigger>
-                    <TabsTrigger value="commodities" className="gap-2">
-                      <ShoppingBag className="h-4 w-4" /> Commodities
-                    </TabsTrigger>
-                  </TabsList>
-                  <TabsContent value={activeTab} className="mt-4 space-y-3">
-                    {threads.length === 0 && (
-                      <p className="text-center text-muted-foreground py-12">No messages yet</p>
-                    )}
-                    {threads.map((thread) => (
-                      <Card
-                        key={thread.id}
-                        className={`cursor-pointer transition-colors hover:bg-muted/50 ${thread.status === "expired" ? "opacity-50" : ""} ${thread.status === "draft" ? "border-dashed border-muted-foreground/40" : ""}`}
-                        onClick={() => handleThreadClick(thread)}
-                      >
-                        <CardContent className="p-4 flex items-center justify-between">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-semibold text-foreground truncate">{thread.title}</h3>
-                              {thread.status === "expired" && (
-                                <Badge variant="destructive" className="text-xs gap-1">
-                                  <AlertTriangle className="h-3 w-3" /> Expired
-                                </Badge>
-                              )}
-                              {thread.status === "draft" && (
-                                <Badge variant="secondary" className="text-xs">Draft</Badge>
-                              )}
-                            </div>
-                            <p className="text-sm text-muted-foreground mt-1">
-                              {thread.guests.length} conversation{thread.guests.length !== 1 ? "s" : ""}
-                              {"expiresAt" in thread && thread.status === "active" && (
-                                <span className="ml-2 inline-flex items-center gap-1">
-                                  <Clock className="h-3 w-3" /> Expires {thread.expiresAt}
-                                </span>
-                              )}
-                            </p>
-                          </div>
-                          {thread.unread > 0 && (
-                            <Badge className="bg-primary text-primary-foreground ml-3">{thread.unread}</Badge>
-                          )}
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </TabsContent>
-                </Tabs>
-              </div>
-            )}
-
-            {/* GUESTS VIEW */}
-            {view === "guests" && selectedThread && (
-              <div className="p-3 sm:p-6 max-w-3xl mx-auto space-y-3">
-                <p className="text-sm text-muted-foreground mb-2">
-                  Replies categorized by guest — click to view conversation
-                </p>
-                {selectedThread.guests.map((guest) => (
-                  <Card
-                    key={guest.id}
-                    className="cursor-pointer transition-colors hover:bg-muted/50"
-                    onClick={() => handleGuestClick(guest)}
-                  >
-                    <CardContent className="p-4 flex items-center gap-3">
-                      <Avatar className="h-10 w-10">
-                        <AvatarImage src={guest.avatar} />
-                        <AvatarFallback className="bg-primary/10 text-primary text-sm">
-                          {guest.name.split(" ").map(n => n[0]).join("")}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-foreground">{guest.name}</p>
-                        <p className="text-sm text-muted-foreground truncate">{guest.lastMessage}</p>
-                      </div>
-                      <div className="flex flex-col items-end gap-1">
-                        <span className="text-xs text-muted-foreground">{guest.time}</span>
-                        {guest.unread > 0 && (
-                          <Badge className="bg-primary text-primary-foreground text-xs">{guest.unread}</Badge>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            )}
-
-            {/* CONVERSATION VIEW */}
-            {view === "conversation" && selectedGuest && (
-              <div className="flex flex-col h-full">
-                {isDraft && (
-                  <div className="bg-muted px-6 py-3 flex items-center gap-2 text-sm text-muted-foreground border-b border-border">
-                    <AlertTriangle className="h-4 w-4 text-destructive" />
-                    This {selectedThread?.type} is in draft mode. Messages are hidden and new messages won't be delivered.
+          )}
+          <ScrollArea className="flex-1 min-h-0 px-3 py-4">
+            <div className="max-w-3xl mx-auto space-y-4">
+              {messages.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-24 text-center">
+                  <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-3">
+                    <MessageCircle className="h-6 w-6" />
                   </div>
-                )}
-                <ScrollArea className="flex-1 px-3 sm:px-6 py-4">
-                  <div className="max-w-3xl mx-auto space-y-4">
-                    {messages.map((msg) => (
-                      <div key={msg.id} className={`flex ${msg.isMine ? "justify-end" : "justify-start"}`}>
-                        <div className={`max-w-[70%] rounded-2xl px-4 py-2.5 ${msg.isMine ? "bg-primary text-primary-foreground rounded-br-md" : "bg-muted text-foreground rounded-bl-md"}`}>
-                          <p className="text-sm">
-                            {msg.mention ? (
-                              <>
-                                {msg.text.split(`@${msg.mention}`).map((part, i, arr) => (
-                                  <span key={i}>
-                                    {part}
-                                    {i < arr.length - 1 && (
-                                      <span className={`font-semibold ${msg.isMine ? "text-primary-foreground/90 underline" : "text-primary underline"}`}>
-                                        @{msg.mention}
-                                      </span>
-                                    )}
+                  <p className="text-sm font-medium text-foreground">No messages yet</p>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-[220px]">
+                    Send a message to start chatting with {selectedGuest.name}.
+                  </p>
+                </div>
+              ) : (
+                messages.map((msg) => (
+                  <div key={msg.id} className={`flex ${msg.isMine ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[78%] rounded-2xl px-4 py-2.5 ${
+                      msg.isMine
+                        ? "bg-primary text-primary-foreground rounded-br-md"
+                        : "bg-muted text-foreground rounded-bl-md"
+                    }`}>
+                      <p className="text-sm">
+                        {msg.mention ? (
+                          <>
+                            {msg.text.split(`@${msg.mention}`).map((part, i, arr) => (
+                              <span key={i}>
+                                {part}
+                                {i < arr.length - 1 && (
+                                  <span className={`font-semibold ${
+                                    msg.isMine ? "text-primary-foreground/90 underline" : "text-primary underline"
+                                  }`}>
+                                    @{msg.mention}
                                   </span>
-                                ))}
-                              </>
-                            ) : msg.text}
-                          </p>
-                          <p className={`text-xs mt-1 ${msg.isMine ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
-                            {msg.time}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </ScrollArea>
-
-                {/* Chat Input Area */}
-                <div className="border-t border-border px-3 sm:px-6 py-3 sm:py-4">
-                  <div className="max-w-3xl mx-auto space-y-2">
-                    {attachedFile && (
-                      <MediaPreview
-                        file={attachedFile.file}
-                        type={attachedFile.type}
-                        onRemove={() => setAttachedFile(null)}
-                      />
-                    )}
-                    <div className="flex items-center gap-2">
-                      <AttachmentMenu
-                        onFileSelect={handleFileSelect}
-                        onLocationShare={() => setLocationOpen(true)}
-                        disabled={isDraft}
-                      />
-                      <VoiceRecorder onSend={handleVoiceSend} disabled={isDraft} />
-                      <Button
-                        variant={mentioning ? "default" : "outline"}
-                        size="icon"
-                        onClick={() => {
-                          setMentioning(!mentioning);
-                          setNewMessage(mentioning ? newMessage.replace(/@$/, "") : newMessage + "@");
-                        }}
-                        title="Mention someone"
-                        disabled={isDraft}
-                      >
-                        <AtSign className="h-4 w-4" />
-                      </Button>
-                      <Input
-                        placeholder="Type a message..."
-                        value={newMessage}
-                        onChange={(e) => handleInputChange(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && handleSend()}
-                        className="flex-1"
-                        disabled={isDraft}
-                      />
-                      <Button onClick={handleSend} disabled={(!newMessage.trim() && !attachedFile) || isDraft}>
-                        <Send className="h-4 w-4" />
-                      </Button>
+                                )}
+                              </span>
+                            ))}
+                          </>
+                        ) : msg.text}
+                      </p>
+                      <p className={`text-xs mt-1 ${msg.isMine ? "text-primary-foreground/60" : "text-muted-foreground"}`}>
+                        {msg.time}
+                      </p>
                     </div>
                   </div>
-                </div>
-              </div>
-            )}
-          </div>
+                ))
+              )}
+            </div>
+          </ScrollArea>
 
-          <LocationPicker
-            open={locationOpen}
-            onOpenChange={setLocationOpen}
-            onSend={handleLocationSend}
-          />
-        </main>
+          {/* Input area pinned to bottom */}
+          <div className="border-t border-border bg-background/95 backdrop-blur-md px-3 py-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] shrink-0">
+            <div className="space-y-2 max-w-3xl mx-auto">
+              {attachedFile && (
+                <MediaPreview
+                  file={attachedFile.file}
+                  type={attachedFile.type}
+                  onRemove={() => setAttachedFile(null)}
+                />
+              )}
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <AttachmentMenu
+                  onFileSelect={handleFileSelect}
+                  onLocationShare={() => setLocationOpen(true)}
+                  disabled={isDraft}
+                />
+                <VoiceRecorder onSend={handleVoiceSend} disabled={isDraft} />
+                <Button
+                  variant={mentioning ? "default" : "outline"}
+                  size="icon"
+                  className="h-9 w-9 shrink-0 text-xs"
+                  onClick={() => {
+                    setMentioning(!mentioning);
+                    setNewMessage(mentioning ? newMessage.replace(/@$/, "") : newMessage + "@");
+                  }}
+                  disabled={isDraft}
+                >
+                  <AtSign className="h-4 w-4" />
+                </Button>
+                <Input
+                  placeholder="Type a message..."
+                  value={newMessage}
+                  onChange={(e) => handleInputChange(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSend()}
+                  className="flex-1 bg-secondary/80 border-border text-sm"
+                  disabled={isDraft}
+                />
+                <Button onClick={handleSend} disabled={(!newMessage.trim() && !attachedFile) || isDraft} className="h-9 w-9 p-0 shrink-0 gradient-blue text-primary-foreground">
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <LocationPicker
+          open={locationOpen}
+          onOpenChange={setLocationOpen}
+          onSend={handleLocationSend}
+        />
+      </MobileLayout>
+    );
+  }
+
+  // Guest list view
+  if (view === "guests" && selectedThread) {
+    return (
+      <MobileLayout
+        title={selectedThread.title}
+        showBack
+        onBack={handleBack}
+      >
+        <div className="p-3 space-y-3">
+          <p className="text-sm text-muted-foreground">Select a conversation</p>
+          {selectedThread.guests.map((guest) => (
+            <Card
+              key={guest.id}
+              className="cursor-pointer transition-colors hover:bg-muted/50"
+              onClick={() => handleGuestClick(guest)}
+            >
+              <CardContent className="p-4 flex items-center gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={guest.avatar} />
+                  <AvatarFallback className="bg-primary/10 text-primary text-sm">
+                    {guest.name.split(" ").map(n => n[0]).join("")}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-foreground">{guest.name}</p>
+                  <p className="text-sm text-muted-foreground truncate">{guest.lastMessage}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-xs text-muted-foreground">{guest.time}</span>
+                  {guest.unread > 0 && (
+                    <Badge className="bg-primary text-primary-foreground text-xs">{guest.unread}</Badge>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </MobileLayout>
+    );
+  }
+
+  // List view
+  return (
+    <MobileLayout title="Messages">
+      <div className="p-3 max-w-3xl mx-auto space-y-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab}>
+          <TabsList className="w-full grid grid-cols-2">
+            <TabsTrigger value="needs" className="gap-2">
+              <Package className="h-4 w-4" /> Needs
+            </TabsTrigger>
+            <TabsTrigger value="commodities" className="gap-2">
+              <ShoppingBag className="h-4 w-4" /> Commodities
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value={activeTab} className="mt-4 space-y-3">
+            {threads.length === 0 && (
+              <p className="text-center text-muted-foreground py-12">No messages yet</p>
+            )}
+            {threads.map((thread) => (
+              <Card
+                key={thread.id}
+                className={`cursor-pointer transition-colors hover:bg-muted/50 ${
+                  thread.status === "expired" ? "opacity-50" : ""
+                } ${thread.status === "draft" ? "border-dashed border-muted-foreground/40" : ""}`}
+                onClick={() => handleThreadClick(thread)}
+              >
+                <CardContent className="p-4 flex items-center justify-between">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-semibold text-foreground truncate">{thread.title}</h3>
+                      {thread.status === "expired" && (
+                        <Badge variant="destructive" className="text-xs gap-1">
+                          <AlertTriangle className="h-3 w-3" /> Expired
+                        </Badge>
+                      )}
+                      {thread.status === "draft" && (
+                        <Badge variant="secondary" className="text-xs">Draft</Badge>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {thread.guests.length} conversation{thread.guests.length !== 1 ? "s" : ""}
+                      {"expiresAt" in thread && thread.status === "active" && (
+                        <span className="ml-2 inline-flex items-center gap-1">
+                          <Clock className="h-3 w-3" /> Expires {thread.expiresAt}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  {thread.unread > 0 && (
+                    <Badge className="bg-primary text-primary-foreground ml-3">{thread.unread}</Badge>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </TabsContent>
+        </Tabs>
       </div>
-    </SidebarProvider>
+    </MobileLayout>
   );
 };
 
