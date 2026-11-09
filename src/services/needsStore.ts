@@ -639,8 +639,6 @@ export const needsStore = {
       needsApiService.incrementClick(needId).catch(() => {});
     }
   },
-    }
-  },
 
   addResponse(needId: number | string, messageText: string): NeedChatMessage {
     const all = this.getRawNeeds();
