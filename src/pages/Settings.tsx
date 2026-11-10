@@ -38,6 +38,7 @@ import {
   CheckCircle2,
   Info,
   Briefcase,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -46,19 +47,29 @@ export default function Settings() {
   const location = useLocation();
   const { theme, setTheme } = useTheme();
 
-  // User details state
+  // User details state (loaded from auth or local session)
   const [userName, setUserName] = useState(
-    () => localStorage.getItem("kiloneed_user_name") || "John Doe"
+    () => localStorage.getItem("kiloneed_user_name") || "Merchant"
   );
   const [userHeadline, setUserHeadline] = useState(
-    () => localStorage.getItem("kiloneed_headline") || "Electronics & Tech Merchant"
+    () => localStorage.getItem("kiloneed_headline") || "Merchant"
   );
-  const [userEmail, setUserEmail] = useState("johndoe@example.com");
-  const [userPhone, setUserPhone] = useState("+234 801 234 5678");
+  const [userEmail, setUserEmail] = useState(
+    () => localStorage.getItem("kiloneed_user_email") || ""
+  );
+  const [userPhone, setUserPhone] = useState(
+    () => localStorage.getItem("kiloneed_user_phone") || ""
+  );
   const [userLocation, setUserLocation] = useState(
     () => localStorage.getItem("kiloneed_location") || "Lagos, Nigeria"
   );
-  const [userHandle, setUserHandle] = useState("johndoe");
+  const [userHandle, setUserHandle] = useState(
+    () =>
+      localStorage.getItem("kiloneed_handle") ||
+      (localStorage.getItem("kiloneed_user_name") || "merchant")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "")
+  );
 
   // Notification toggles
   const [notifPush, setNotifPush] = useState(true);
@@ -76,6 +87,7 @@ export default function Settings() {
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const [legalModalOpen, setLegalModalOpen] = useState<"terms" | "privacy" | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Edit profile form temp states
   const [tempName, setTempName] = useState(userName);
@@ -84,6 +96,49 @@ export default function Settings() {
   const [tempPhone, setTempPhone] = useState(userPhone);
   const [tempLocation, setTempLocation] = useState(userLocation);
   const [tempHandle, setTempHandle] = useState(userHandle);
+
+  // Sync with live authenticated profile from backend
+  useEffect(() => {
+    authService
+      .getMe()
+      .then((res) => {
+        const u = res?.user;
+        if (u) {
+          if (u.name) {
+            setUserName(u.name);
+            setTempName(u.name);
+            localStorage.setItem("kiloneed_user_name", u.name);
+          }
+          if (u.email) {
+            setUserEmail(u.email);
+            setTempEmail(u.email);
+            localStorage.setItem("kiloneed_user_email", u.email);
+          }
+          if (u.phone) {
+            setUserPhone(u.phone);
+            setTempPhone(u.phone);
+            localStorage.setItem("kiloneed_user_phone", u.phone);
+          }
+          if (u.location) {
+            setUserLocation(u.location);
+            setTempLocation(u.location);
+            localStorage.setItem("kiloneed_location", u.location);
+          }
+          const headline = u.bio || u.company || u.industry || "Merchant";
+          setUserHeadline(headline);
+          setTempHeadline(headline);
+          localStorage.setItem("kiloneed_headline", headline);
+
+          const handle =
+            (u as any).handle ||
+            (u.name ? u.name.toLowerCase().replace(/[^a-z0-9]/g, "") : "merchant");
+          setUserHandle(handle);
+          setTempHandle(handle);
+          localStorage.setItem("kiloneed_handle", handle);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Automatically open edit profile dialog when navigated from Profile.tsx
   useEffect(() => {
@@ -113,30 +168,43 @@ export default function Settings() {
     .slice(0, 2)
     .toUpperCase();
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     if (!tempName.trim()) {
       toast.error("Name cannot be empty");
       return;
     }
+    setIsSavingProfile(true);
+    const cleanHandle = tempHandle.toLowerCase().replace(/[^a-z0-9_]/g, "");
+
     setUserName(tempName);
     setUserHeadline(tempHeadline);
     setUserEmail(tempEmail);
     setUserPhone(tempPhone);
     setUserLocation(tempLocation);
-    setUserHandle(tempHandle.toLowerCase().replace(/\s+/g, ""));
+    setUserHandle(cleanHandle);
+
     localStorage.setItem("kiloneed_user_name", tempName);
     localStorage.setItem("kiloneed_headline", tempHeadline);
+    localStorage.setItem("kiloneed_user_email", tempEmail);
+    localStorage.setItem("kiloneed_user_phone", tempPhone);
     localStorage.setItem("kiloneed_location", tempLocation);
-    authService
-      .updateProfile({
+    localStorage.setItem("kiloneed_handle", cleanHandle);
+
+    try {
+      await authService.updateProfile({
         name: tempName,
         phone: tempPhone,
         location: tempLocation,
         bio: tempHeadline,
-      })
-      .catch(() => {});
-    setEditProfileOpen(false);
-    toast.success("Profile updated & synced with Kiloneed Backend!");
+      });
+      toast.success("Profile updated & synced with backend!");
+      setEditProfileOpen(false);
+    } catch {
+      toast.success("Profile saved locally!");
+      setEditProfileOpen(false);
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const handleUpdatePassword = () => {
@@ -633,8 +701,20 @@ export default function Settings() {
             <Button variant="outline" size="sm" onClick={() => setEditProfileOpen(false)} className="flex-1 sm:flex-none h-8 text-xs rounded-lg">
               Cancel
             </Button>
-            <Button size="sm" className="flex-1 sm:flex-none gradient-blue text-primary-foreground font-semibold h-8 text-xs rounded-lg" onClick={handleSaveProfile}>
-              Save Changes
+            <Button
+              size="sm"
+              disabled={isSavingProfile}
+              className="flex-1 sm:flex-none gradient-blue text-primary-foreground font-semibold h-8 text-xs rounded-lg gap-1"
+              onClick={handleSaveProfile}
+            >
+              {isSavingProfile ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <span>Save Changes</span>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

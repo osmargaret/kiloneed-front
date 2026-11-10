@@ -202,31 +202,31 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
 
   return (
     <>
-      <div className="gradient-card rounded-2xl border border-border/80 shadow-card bg-card overflow-hidden">
+      <div className="gradient-card rounded-xl border border-border/80 bg-card overflow-hidden">
         {/* Collapsed / Prompt header */}
         <div
-          className={`flex ${expanded ? "items-start" : "items-center"} gap-2.5 p-2.5 sm:p-3 cursor-pointer`}
+          className={`flex ${expanded ? "items-start" : "items-center"} gap-2 p-2 sm:p-2.5 cursor-pointer`}
           onClick={() => !expanded && setExpanded(true)}
         >
-          <Avatar className="h-8 w-8 shrink-0 ring-1 ring-border shadow-xs mt-0.5">
+          <Avatar className="h-6.5 w-6.5 sm:h-7 sm:w-7 shrink-0 ring-1 ring-border shadow-xs mt-0.5">
             <AvatarImage src={userAvatar} alt={userName} className="object-cover" />
-            <AvatarFallback className="gradient-blue text-[10px] font-bold text-primary-foreground">
+            <AvatarFallback className="gradient-blue text-[9px] font-bold text-primary-foreground">
               {initials}
             </AvatarFallback>
           </Avatar>
 
           {!expanded ? (
-            <div className="flex-1 rounded-full border border-border bg-muted/40 hover:bg-muted/70 px-3 py-1.5 text-xs text-muted-foreground flex items-center justify-between transition-colors gap-2">
+            <div className="flex-1 rounded-full border border-border bg-muted/40 hover:bg-muted/70 px-2.5 py-1 text-[11px] text-muted-foreground flex items-center justify-between transition-colors gap-2">
               <span className="truncate">What do you need? Post a request...</span>
-              <div className="h-6 w-6 rounded-full gradient-blue flex items-center justify-center text-primary-foreground shrink-0 shadow-xs">
-                <Send className="h-3 w-3 -ml-0.5" />
+              <div className="h-5 w-5 rounded-full gradient-blue flex items-center justify-center text-primary-foreground shrink-0 shadow-xs">
+                <Send className="h-2.5 w-2.5 -ml-0.5" />
               </div>
             </div>
           ) : (
             <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-1 text-[11px] text-muted-foreground gap-2">
-                <span className="font-semibold text-foreground text-[11px] truncate">Create a New Need</span>
-                <span className="text-primary font-medium text-[10px] shrink-0 whitespace-nowrap">Default expiry: 24h</span>
+              <div className="flex items-center justify-between mb-0.5 text-[10px] text-muted-foreground gap-2">
+                <span className="font-semibold text-foreground text-[10px] truncate">Create a New Need</span>
+                <span className="text-primary font-medium text-[9px] shrink-0 whitespace-nowrap">Default expiry: 24h</span>
               </div>
               <textarea
                 autoFocus
@@ -234,7 +234,7 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Describe what product, service, or assistance you need..."
                 rows={2}
-                className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground resize-none focus:outline-none leading-snug"
+                className="w-full bg-transparent text-[11px] text-foreground placeholder:text-muted-foreground resize-none focus:outline-none leading-snug"
               />
             </div>
           )}
@@ -310,44 +310,46 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 </div>
               )}
 
-              {/* Selected Categories Chips */}
-              <div className="px-2.5 pb-2 sm:px-3 flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-semibold text-muted-foreground">
-                  Categories:
-                </span>
-                {selectedCats.map((cat) => (
-                  <span
-                    key={cat}
-                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-semibold text-primary"
-                  >
-                    {cat}
-                    <button
-                      type="button"
-                      onClick={() => toggleCategory(cat)}
-                      className="hover:text-destructive"
-                    >
-                      <X className="h-2.5 w-2.5" />
-                    </button>
+              {/* Selected Categories Chips (Only shown when categories are added) */}
+              {selectedCats.length > 0 && (
+                <div className="px-2 pb-1.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[9px] font-medium text-muted-foreground">
+                    Categories:
                   </span>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setCatOpen(true)}
-                  className="text-[10px] font-semibold text-primary hover:underline"
-                >
-                  + Add more
-                </button>
-              </div>
+                  {selectedCats.map((cat) => (
+                    <span
+                      key={cat}
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-1.5 py-0.5 text-[9px] font-semibold text-primary"
+                    >
+                      {cat}
+                      <button
+                        type="button"
+                        onClick={() => toggleCategory(cat)}
+                        className="hover:text-destructive"
+                      >
+                        <X className="h-2 w-2" />
+                      </button>
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setCatOpen(true)}
+                    className="text-[9px] font-semibold text-primary hover:underline"
+                  >
+                    + Add
+                  </button>
+                </div>
+              )}
 
               {/* Action Toolbar */}
-              <div className="flex flex-wrap items-center gap-1 border-t border-border px-2.5 py-1.5 sm:px-3 bg-muted/20">
+              <div className="flex flex-wrap items-center gap-1 border-t border-border px-2 py-1 bg-muted/20">
                 {/* 1. Add Media (Images & Videos) */}
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground/80 hover:bg-muted transition-colors"
+                  className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-muted transition-colors"
                 >
-                  <Image className="h-3.5 w-3.5 text-primary" />
+                  <Image className="h-3 w-3 text-primary" />
                   <span>Media</span>
                 </button>
 
@@ -355,9 +357,9 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 <button
                   type="button"
                   onClick={() => docInputRef.current?.click()}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground/80 hover:bg-muted transition-colors"
+                  className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-muted transition-colors"
                 >
-                  <FileText className="h-3.5 w-3.5 text-emerald-500" />
+                  <FileText className="h-3 w-3 text-emerald-500" />
                   <span>Document</span>
                 </button>
 
@@ -365,9 +367,9 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 <button
                   type="button"
                   onClick={() => setCatOpen(true)}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground/80 hover:bg-muted transition-colors"
+                  className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-muted transition-colors"
                 >
-                  <Tag className="h-3.5 w-3.5 text-purple-500" />
+                  <Tag className="h-3 w-3 text-purple-500" />
                   <span>Categories ({selectedCats.length})</span>
                 </button>
 
@@ -376,30 +378,30 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground/80 hover:bg-muted transition-colors"
+                      className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-muted transition-colors"
                     >
-                      <PrivacyIcon className="h-3.5 w-3.5 text-blue-500" />
+                      <PrivacyIcon className="h-3 w-3 text-blue-500" />
                       <span>{privacyConfig.label}</span>
-                      <ChevronDown className="h-2.5 w-2.5 text-muted-foreground" />
+                      <ChevronDown className="h-2 w-2 text-muted-foreground" />
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" side="top" className="w-56 p-1 rounded-xl">
+                  <DropdownMenuContent align="start" side="top" className="w-52 p-1 rounded-xl">
                     {PRIVACY_OPTIONS.map((opt) => {
                       const Icon = opt.icon;
                       return (
                         <DropdownMenuItem
                           key={opt.value}
                           onClick={() => setPrivacy(opt.value)}
-                          className={`flex items-start gap-2 p-1.5 rounded-lg cursor-pointer ${
+                          className={`flex items-start gap-1.5 p-1.5 rounded-lg cursor-pointer ${
                             privacy === opt.value
                               ? "bg-primary/10 text-primary font-semibold"
                               : ""
                           }`}
                         >
-                          <Icon className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <Icon className="h-3 w-3 shrink-0 mt-0.5" />
                           <div>
-                            <div className="text-xs font-semibold">{opt.label}</div>
-                            <div className="text-[10px] text-muted-foreground">{opt.desc}</div>
+                            <div className="text-[11px] font-semibold">{opt.label}</div>
+                            <div className="text-[9px] text-muted-foreground">{opt.desc}</div>
                           </div>
                         </DropdownMenuItem>
                       );
@@ -411,9 +413,9 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 <button
                   type="button"
                   onClick={() => setExpiresOpen(true)}
-                  className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-foreground/80 hover:bg-muted transition-colors"
+                  className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-foreground/80 hover:bg-muted transition-colors"
                 >
-                  <Clock className="h-3.5 w-3.5 text-amber-500" />
+                  <Clock className="h-3 w-3 text-amber-500" />
                   <span>
                     {selectedExpiryHours === 24
                       ? "Expires in 24h"
@@ -428,21 +430,21 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 <Button
                   onClick={handlePost}
                   disabled={!text.trim() && mediaFiles.length === 0}
-                  className="gradient-blue text-primary-foreground font-semibold text-[11px] h-7.5 px-3 rounded-lg shadow-glow gap-1"
+                  className="gradient-blue text-primary-foreground font-semibold text-[10px] h-6.5 px-2.5 rounded-md shadow-glow gap-1"
                 >
-                  <Send className="h-3 w-3" />
+                  <Send className="h-2.5 w-2.5" />
                   Post Need
                 </Button>
               </div>
 
               {/* Collapse bar */}
-              <div className="flex justify-center py-1 bg-muted/10">
+              <div className="flex justify-center py-0.5 bg-muted/10">
                 <button
                   type="button"
                   onClick={() => setExpanded(false)}
-                  className="text-[10px] text-muted-foreground hover:text-foreground flex items-center gap-1"
+                  className="text-[9px] text-muted-foreground hover:text-foreground flex items-center gap-0.5"
                 >
-                  <ChevronUp className="h-3.5 w-3.5" /> Collapse
+                  <ChevronUp className="h-3 w-3" /> Collapse
                 </button>
               </div>
             </motion.div>

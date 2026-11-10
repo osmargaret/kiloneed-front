@@ -358,63 +358,63 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
         )}
 
         {/* ─── Simple & Clean Action Bar (Unified Single Row, Functional in Real Time) ─── */}
-        <div className="flex items-center justify-between px-2 sm:px-3 py-1.5 sm:py-2 border-t border-border/60 text-[11px] sm:text-xs text-muted-foreground gap-1">
-          {/* 1. Respond / Comment button */}
+        <div className="flex items-center justify-between px-3 py-2 border-t border-border/60 text-xs text-muted-foreground">
+          {/* 1. Comments / Responses button */}
           <button
             onClick={() => setShowComments(!showComments)}
-            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
-              showComments ? "text-primary font-medium" : ""
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-lg hover:text-foreground hover:bg-muted transition-colors ${
+              showComments ? "text-primary font-semibold" : ""
             }`}
-            title="Respond with a comment or message"
+            title="View responses & comment in real time"
           >
-            <MessageCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">{totalResponses > 0 ? totalResponses : "Respond"}</span>
+            <MessageCircle className="h-4 w-4 shrink-0" />
+            <span className="text-xs font-medium">{totalResponses > 0 ? totalResponses : ""}</span>
           </button>
 
           {/* 2. Mention button */}
           <button
             onClick={() => setMentionOpen(true)}
-            className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0"
-            title="Mention a peer who can attend to this need"
+            className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:text-foreground hover:bg-muted transition-colors"
+            title="Mention peers in real time"
           >
-            <AtSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span className="truncate">
-              {mentionsCount > 0 ? mentionsCount : "Mention"}
-            </span>
+            <AtSign className="h-4 w-4 shrink-0" />
+            <span className="text-xs font-medium">{mentionsCount > 0 ? mentionsCount : ""}</span>
           </button>
 
           {/* 3. Repost button */}
           <button
             onClick={handleRepost}
-            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
-              reactions.reposted ? "text-primary font-medium" : ""
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-lg hover:text-foreground hover:bg-muted transition-colors ${
+              reactions.reposted ? "text-primary font-semibold" : ""
             }`}
-            title="Repost need to timeline"
+            title="Repost need to timeline in real time"
           >
-            <Repeat2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span>{repostsCount > 0 ? repostsCount : ""}</span>
+            <Repeat2 className="h-4 w-4 shrink-0" />
+            <span className="text-xs font-medium">{repostsCount > 0 ? repostsCount : ""}</span>
           </button>
 
           {/* 4. Bookmark button */}
           <button
             onClick={handleToggleBookmark}
-            className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
-              reactions.saved ? "text-primary font-medium" : ""
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors ${
+              reactions.saved
+                ? "bg-muted text-primary font-semibold border border-primary/20 shadow-xs"
+                : "hover:text-foreground hover:bg-muted"
             }`}
-            title="Bookmark need"
+            title="Bookmark need in real time"
           >
-            <Bookmark className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span>{savesCount > 0 ? savesCount : ""}</span>
+            <Bookmark className={`h-4 w-4 shrink-0 ${reactions.saved ? "fill-primary" : ""}`} />
+            <span className="text-xs font-medium">{savesCount > 0 ? savesCount : ""}</span>
           </button>
 
           {/* 5. Share button */}
           <button
             onClick={handleShare}
-            className="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0"
-            title="Share link"
+            className="flex items-center gap-1.5 px-2 py-1 rounded-lg hover:text-foreground hover:bg-muted transition-colors"
+            title="Share need"
           >
-            <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            {sharesCount > 0 && <span className="text-[10px]">{sharesCount}</span>}
+            <Share2 className="h-4 w-4 shrink-0" />
+            {sharesCount > 0 && <span className="text-xs font-medium">{sharesCount}</span>}
           </button>
         </div>
 

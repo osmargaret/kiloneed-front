@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { adsApiService } from "@/services/apiClient";
 import { MobileLayout } from "@/components/MobileLayout";
+import { CreateAdModal } from "@/components/CreateAdModal";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -185,6 +186,7 @@ const Ads = () => {
   const [filter, setFilter] = useState<"all" | "active" | "paused" | "ended">("all");
   const [ads, setAds] = useState<AdItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedAdType, setSelectedAdType] = useState<string | null>(null);
   const [selectedPlacement, setSelectedPlacement] = useState<string | null>(null);
 
@@ -323,7 +325,7 @@ const Ads = () => {
           </div>
           <Button
             className="gradient-blue text-primary-foreground w-full sm:w-auto text-xs sm:text-sm font-semibold rounded-xl shadow-glow"
-            onClick={handleQuickCreateAd}
+            onClick={() => setIsCreateModalOpen(true)}
           >
             <Plus className="h-4 w-4 mr-1" /> Create Ad Campaign
           </Button>
@@ -391,7 +393,7 @@ const Ads = () => {
                 <div className="mt-4 flex justify-center gap-2">
                   <Button
                     size="sm"
-                    onClick={handleQuickCreateAd}
+                    onClick={() => setIsCreateModalOpen(true)}
                     className="gradient-blue text-primary-foreground text-xs font-semibold rounded-xl"
                   >
                     <Plus className="h-3.5 w-3.5 mr-1" />
@@ -506,6 +508,13 @@ const Ads = () => {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Create Ad Details Modal */}
+      <CreateAdModal
+        open={isCreateModalOpen}
+        onOpenChange={setIsCreateModalOpen}
+        onAdCreated={(newAd) => setAds((prev) => [newAd, ...prev])}
+      />
     </MobileLayout>
   );
 };
