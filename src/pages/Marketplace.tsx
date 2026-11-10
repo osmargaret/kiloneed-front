@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useSearchParams, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { MobileLayout } from "@/components/MobileLayout";
@@ -18,6 +18,7 @@ import {
   ShoppingCart, X, Image as ImageIcon, Tag, Grid3X3, List, Sparkles,
   ChevronDown, Check, ShieldCheck, Clock, RotateCcw,
   Sliders, DollarSign, Eye, ArrowUpDown, UserCheck, Crown, Compass,
+  Loader2, Upload,
 } from "lucide-react";
 import {
   getActiveMarketplaceConfig,
@@ -25,7 +26,7 @@ import {
   type TenantCountryConfig,
 } from "@/config/marketplaceConfig";
 import { HeaderActionButton } from "@/components/HeaderActionButton";
-import { productsApiService } from "@/services/apiClient";
+import { productsApiService, api } from "@/services/apiClient";
 
 export type ProductCondition = "Brand New" | "Like New" | "Used" | "Fairly Used" | "Refurbished" | "Damaged";
 export type AvailabilityStatus = "Available" | "Out of Stock";
@@ -500,7 +501,7 @@ export default function Marketplace() {
   const isPremium = userSubscription === "premium" || userSubscription === "enterprise";
 
   // Base state
-  const [products, setProducts] = useState<Product[]>(seedProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [showFiltersSheet, setShowFiltersSheet] = useState(false);
@@ -643,12 +644,8 @@ export default function Marketplace() {
     productsApiService
       .getProducts()
       .then((remoteProducts) => {
-        if (Array.isArray(remoteProducts) && remoteProducts.length > 0) {
-          setProducts((prev) => {
-            const remoteIds = new Set(remoteProducts.map((r: any) => r.id));
-            const uniqueSeed = prev.filter((p) => !remoteIds.has(p.id));
-            return [...remoteProducts, ...uniqueSeed];
-          });
+        if (Array.isArray(remoteProducts)) {
+          setProducts(remoteProducts);
         }
       })
       .catch(() => {});
@@ -763,6 +760,32 @@ export default function Marketplace() {
   const [newListingType, setNewListingType] = useState<ListingType>("For Sale");
   const [newSellerType, setNewSellerType] = useState<SellerType>("Individual");
   const [newNegotiable, setNewNegotiable] = useState(false);
+  const [newImage, setNewImage] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Fast local preview immediately
+    const localPreview = URL.createObjectURL(file);
+    setNewImage(localPreview);
+    setIsUploadingImage(true);
+
+    try {
+      const res = await api.upload(file);
+      if (res?.url) {
+        setNewImage(res.url);
+        toast.success("Product photo uploaded successfully!");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to upload photo to server. Local preview retained.");
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
 
   const handleNewListingStateChange = (stateName: string) => {
     setNewState(stateName);
@@ -780,60 +803,76 @@ export default function Marketplace() {
     }
   };
 
-  const handleListProduct = () => {
+  const handleListProduct = async () => {
     if (!newTitle.trim() || !newPrice.trim()) {
       toast.error("Please enter a title and price for your listing");
       return;
     }
-    const product: Product = {
-      id: Date.now(),
-      title: newTitle.trim(),
-      price: Number(newPrice),
-      description: newDesc.trim() || "No description provided.",
-      seller: "You",
-      sellerAvatar: "YO",
-      sellerType: newSellerType,
-      sellerVerified: true,
-      rating: 5.0,
-      reviews: 1,
-      state: newState,
-      city: newCity,
-      distanceKm: 0.1,
-      category: newCategory,
-      subcategory: newSubcategory,
-      image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&h=500&fit=crop",
-      featured: false,
-      condition: newCondition,
-      availability: "Available",
-      listingType: newListingType,
-      datePosted: new Date().toISOString(),
-      negotiable: newNegotiable,
-      saved: false,
-    };
-    setProducts((prev) => [product, ...prev]);
-    productsApiService
-      .createProduct({
-        title: product.title,
-        price: product.price,
-        description: product.description,
-        seller_type: product.sellerType,
-        state: product.state,
-        city: product.city,
-        category: product.category,
-        subcategory: product.subcategory,
-        image: product.image,
-        featured: product.featured,
-        condition: product.condition,
-        availability: product.availability,
-        listing_type: product.listingType,
-        negotiable: product.negotiable,
-      })
-      .catch(() => {});
-    toast.success("Listing published successfully!");
-    setNewTitle("");
-    setNewPrice("");
-    setNewDesc("");
-    setShowListDialog(false);
+    const currentUserName = localStorage.getItem("kiloneed_user_name") || "You";
+    const initialLetters = currentUserName.slice(0, 2).toUpperCase();
+
+    const finalImage =
+      newImage.trim() ||
+      "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&h=500&fit=crop";
+
+    setIsPublishing(true);
+    try {
+      const res = await productsApiService.createProduct({
+        title: newTitle.trim(),
+        price: Number(newPrice),
+        description: newDesc.trim() || "No description provided.",
+        seller_type: newSellerType,
+        state: newState,
+        city: newCity,
+        category: newCategory,
+        subcategory: newSubcategory,
+        image: finalImage,
+        featured: false,
+        condition: newCondition,
+        availability: "Available",
+        listing_type: newListingType,
+        negotiable: newNegotiable,
+      });
+
+      const serverProduct = res?.product;
+      const createdItem: Product = {
+        id: serverProduct?.id || Date.now(),
+        title: serverProduct?.title || newTitle.trim(),
+        price: Number(serverProduct?.price || newPrice),
+        description: serverProduct?.description || newDesc.trim() || "No description provided.",
+        seller: serverProduct?.user?.name || currentUserName,
+        sellerAvatar: initialLetters,
+        sellerType: newSellerType,
+        sellerVerified: true,
+        rating: 5.0,
+        reviews: 0,
+        state: newState,
+        city: newCity,
+        distanceKm: 0.1,
+        category: newCategory,
+        subcategory: newSubcategory,
+        image: serverProduct?.image || finalImage,
+        featured: false,
+        condition: newCondition,
+        availability: "Available",
+        listingType: newListingType,
+        datePosted: new Date().toISOString(),
+        negotiable: newNegotiable,
+        saved: false,
+      };
+
+      setProducts((prev) => [createdItem, ...prev]);
+      toast.success("Listing published and live on marketplace!");
+      setNewTitle("");
+      setNewPrice("");
+      setNewDesc("");
+      setNewImage("");
+      setShowListDialog(false);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to publish listing on server");
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
   const featuredProducts = filtered.filter((p) => p.featured);
@@ -2310,22 +2349,89 @@ export default function Marketplace() {
               />
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full gap-2 border-dashed border-border text-muted-foreground text-xs h-10 rounded-xl"
-              onClick={() => toast.info("Photo upload integration ready.")}
-            >
-              <ImageIcon className="h-4 w-4" /> Upload Photos
-            </Button>
+            {/* Hidden File Input for Real Photo Upload */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
+
+            {newImage ? (
+              <div className="relative rounded-xl overflow-hidden border border-border group bg-muted/40">
+                <img
+                  src={newImage}
+                  alt="Product preview"
+                  className="w-full h-40 object-cover"
+                />
+                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-8 text-xs rounded-lg"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingImage}
+                  >
+                    Change Photo
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    className="h-8 text-xs rounded-lg"
+                    onClick={() => setNewImage("")}
+                  >
+                    Remove
+                  </Button>
+                </div>
+                {isUploadingImage && (
+                  <div className="absolute inset-0 bg-background/80 flex items-center justify-center text-xs font-semibold text-primary gap-1.5">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Uploading to server...
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full gap-2 border-dashed border-border/80 text-foreground text-xs h-12 rounded-xl hover:border-primary/60 hover:bg-primary/5 transition-all"
+                disabled={isUploadingImage}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {isUploadingImage ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span>Uploading photo...</span>
+                  </>
+                ) : (
+                  <>
+                    <ImageIcon className="h-4 w-4 text-primary" />
+                    <span className="font-semibold">Upload Product Photo</span>
+                  </>
+                )}
+              </Button>
+            )}
           </div>
 
           <DialogFooter className="flex flex-col-reverse gap-2 pt-2 sm:flex-row">
             <Button variant="outline" size="sm" onClick={() => setShowListDialog(false)} className="rounded-xl">
               Cancel
             </Button>
-            <Button onClick={handleListProduct} className="gradient-blue text-primary-foreground font-semibold text-xs rounded-xl">
-              Publish Listing
+            <Button
+              onClick={handleListProduct}
+              disabled={isPublishing || isUploadingImage}
+              className="gradient-blue text-primary-foreground font-semibold text-xs rounded-xl"
+            >
+              {isPublishing ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                  Publishing...
+                </>
+              ) : (
+                "Publish Listing"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

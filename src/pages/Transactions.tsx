@@ -88,7 +88,7 @@ function InvoiceDialog({ txn }: { txn: TransactionItem }) {
 
 const Transactions = () => {
   const [typeFilter, setTypeFilter] = useState("all");
-  const [txList, setTxList] = useState<TransactionItem[]>(transactions);
+  const [txList, setTxList] = useState<TransactionItem[]>([]);
 
   useEffect(() => {
     walletApiService
@@ -122,7 +122,7 @@ const Transactions = () => {
               total: Number(rt.amount),
             },
           }));
-          setTxList([...mapped, ...transactions]);
+          setTxList(mapped);
         }
       })
       .catch(() => {});
@@ -202,7 +202,7 @@ const Transactions = () => {
                     </div>
                     <div className="min-w-0">
                       <p className="text-[10px] sm:text-xs text-muted-foreground">Month</p>
-                      <p className="text-xs sm:text-lg font-bold font-mono truncate">₦{transactions.filter((t) => t.date.startsWith("2026-03") && t.status === "completed").reduce((s, t) => s + Math.abs(t.amount), 0).toLocaleString()}</p>
+                      <p className="text-xs sm:text-lg font-bold font-mono truncate">₦{txList.filter((t) => t.status === "completed").reduce((s, t) => s + Math.abs(t.amount), 0).toLocaleString()}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -213,7 +213,7 @@ const Transactions = () => {
                     </div>
                     <div className="min-w-0">
                       <p className="text-[10px] sm:text-xs text-muted-foreground">Count</p>
-                      <p className="text-xs sm:text-lg font-bold">{transactions.length}</p>
+                      <p className="text-xs sm:text-lg font-bold">{txList.length}</p>
                     </div>
                   </CardContent>
                 </Card>
@@ -235,7 +235,18 @@ const Transactions = () => {
               </div>
 
               <div className="space-y-2">
-                {filtered.map((txn) => (
+                {filtered.length === 0 ? (
+                  <div className="text-center py-12 px-4 rounded-2xl bg-card border border-dashed border-border/80">
+                    <Receipt className="h-10 w-10 mx-auto text-muted-foreground/40 mb-2" />
+                    <h4 className="text-sm font-semibold text-foreground">No transactions found</h4>
+                    <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
+                      {typeFilter !== "all"
+                        ? `No transactions categorized under "${typeLabels[typeFilter] || typeFilter}".`
+                        : "Your wallet deposits, subscription charges, and advertising payments will appear here."}
+                    </p>
+                  </div>
+                ) : (
+                  filtered.map((txn) => (
                   <Dialog key={txn.id}>
                     <DialogTrigger asChild>
                       <Card className="cursor-pointer hover:shadow-md transition-all group">
@@ -265,7 +276,8 @@ const Transactions = () => {
                     </DialogTrigger>
                     <InvoiceDialog txn={txn} />
                   </Dialog>
-                ))}
+                ))
+              )}
               </div>
             </div>
     </MobileLayout>
