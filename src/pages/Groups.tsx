@@ -363,15 +363,15 @@ const Groups = () => {
               <div className="max-w-4xl mx-auto px-3 sm:px-4 py-3 sm:py-4">
                 <Tabs value={groupTab} onValueChange={setGroupTab}>
                   <div className="overflow-x-auto -mx-3 px-3">
-                    <TabsList className="bg-secondary flex w-max gap-1">
-                      <TabsTrigger value="needs" className="gap-1 text-xs"><Home className="h-3.5 w-3.5" /> Needs</TabsTrigger>
-                      <TabsTrigger value="commodities" className="gap-1 text-xs"><ShoppingBag className="h-3.5 w-3.5" /> Items</TabsTrigger>
-                      <TabsTrigger value="members" className="gap-1 text-xs"><Users className="h-3.5 w-3.5" /> Members</TabsTrigger>
+                    <TabsList className="bg-muted/60 border border-border/50 flex w-max gap-0.5 p-0.5 h-8 rounded-lg">
+                      <TabsTrigger value="needs" className="gap-1 text-[11px] px-2.5 py-1 rounded-md"><Home className="h-3.5 w-3.5" /> Needs</TabsTrigger>
+                      <TabsTrigger value="commodities" className="gap-1 text-[11px] px-2.5 py-1 rounded-md"><ShoppingBag className="h-3.5 w-3.5" /> Items</TabsTrigger>
+                      <TabsTrigger value="members" className="gap-1 text-[11px] px-2.5 py-1 rounded-md"><Users className="h-3.5 w-3.5" /> Members</TabsTrigger>
                       {g.isMember && g.dues && (
-                        <TabsTrigger value="dues" className="gap-1 text-xs"><Wallet className="h-3.5 w-3.5" /> Dues</TabsTrigger>
+                        <TabsTrigger value="dues" className="gap-1 text-[11px] px-2.5 py-1 rounded-md"><Wallet className="h-3.5 w-3.5" /> Dues</TabsTrigger>
                       )}
                       {g.isAdmin && (
-                        <TabsTrigger value="settings" className="gap-1 text-xs"><Settings className="h-3.5 w-3.5" /> Settings</TabsTrigger>
+                        <TabsTrigger value="settings" className="gap-1 text-[11px] px-2.5 py-1 rounded-md"><Settings className="h-3.5 w-3.5" /> Settings</TabsTrigger>
                       )}
                     </TabsList>
                   </div>
@@ -707,7 +707,7 @@ const Groups = () => {
 
               <Tabs defaultValue="suggested">
                 <div className="overflow-x-auto -mx-3 px-3">
-                  <TabsList className="bg-secondary flex w-max gap-1">
+                  <TabsList className="bg-muted/60 border border-border/50 flex w-max gap-0.5 p-0.5 h-8 rounded-lg">
                     <TabsTrigger value="suggested" className="text-xs">Groups</TabsTrigger>
                     <TabsTrigger value="invitations" className="gap-1 text-xs">
                       Invites {invitations.length > 0 && <Badge className="gradient-blue text-primary-foreground h-5 px-1.5 text-[10px] border-transparent">{invitations.length}</Badge>}

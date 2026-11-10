@@ -361,12 +361,12 @@ const Messages = () => {
     <MobileLayout title="Messages">
       <div className="p-3 max-w-3xl mx-auto space-y-4">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="w-full grid grid-cols-2">
-            <TabsTrigger value="needs" className="gap-2">
-              <Package className="h-4 w-4" /> Needs
+          <TabsList className="w-full grid grid-cols-2 h-8 p-0.5 rounded-lg bg-muted/60 border border-border/50">
+            <TabsTrigger value="needs" className="gap-1.5 text-[11px] font-medium py-1">
+              <Package className="h-3.5 w-3.5" /> Needs
             </TabsTrigger>
-            <TabsTrigger value="commodities" className="gap-2">
-              <ShoppingBag className="h-4 w-4" /> Commodities
+            <TabsTrigger value="commodities" className="gap-1.5 text-[11px] font-medium py-1">
+              <ShoppingBag className="h-3.5 w-3.5" /> Commodities
             </TabsTrigger>
           </TabsList>
           <TabsContent value={activeTab} className="mt-4 space-y-3">

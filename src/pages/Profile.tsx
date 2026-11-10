@@ -428,7 +428,7 @@ export default function Profile() {
                 onPointerLeave={handlePointerUp}
                 className="overflow-x-auto touch-pan-x no-scrollbar flex items-center gap-1.5 pb-1 select-none cursor-grab active:cursor-grabbing scroll-smooth"
               >
-                <TabsList className="inline-flex h-9 items-center gap-1.5 bg-transparent p-0 shrink-0">
+                <TabsList className="inline-flex h-7 items-center gap-1 bg-transparent p-0 shrink-0">
                   {TAB_ITEMS.map((tab) => {
                     const Icon = tab.icon;
                     return (
@@ -436,7 +436,7 @@ export default function Profile() {
                         key={tab.id}
                         id={`profile-tab-${tab.id}`}
                         value={tab.id}
-                        className="rounded-full text-xs px-3.5 py-1.5 h-8 font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground bg-muted/60 text-muted-foreground border border-border/40 gap-1.5 transition-all shrink-0 cursor-pointer"
+                        className="rounded-full text-[11px] px-2.5 py-1 h-7 font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground bg-muted/60 text-muted-foreground border border-border/40 gap-1 transition-all shrink-0 cursor-pointer"
                       >
                         {Icon && <Icon className="h-3 w-3 shrink-0" />}
                         <span>{tab.label}</span>

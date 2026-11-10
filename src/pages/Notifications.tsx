@@ -207,9 +207,9 @@ const Notifications = () => {
           <Badge className="bg-primary text-primary-foreground">{unreadCount} new</Badge>
         )}
             <Tabs value={activeCategory} onValueChange={setActiveCategory}>
-              <TabsList className="w-full flex overflow-x-auto h-auto flex-nowrap scrollbar-hide">
+              <TabsList className="flex overflow-x-auto h-8 p-0.5 rounded-lg bg-muted/60 border border-border/50 gap-1 flex-nowrap scrollbar-hide w-max max-w-full">
                 {categories.map(c => (
-                  <TabsTrigger key={c.value} value={c.value} className="text-xs px-2.5 shrink-0">
+                  <TabsTrigger key={c.value} value={c.value} className="text-[11px] px-2 py-0.5 rounded-md font-medium shrink-0">
                     {c.label}
                   </TabsTrigger>
                 ))}

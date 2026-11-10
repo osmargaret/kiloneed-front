@@ -231,8 +231,8 @@ export default function Connections() {
           />
         </div>
 
-        {/* ─── Modern 4-Tab Control Bar (Full Text Visible & Touch-Friendly) ─── */}
-        <div className="flex items-center gap-1.5 p-1 bg-muted/60 dark:bg-card/70 rounded-2xl border border-border/60 backdrop-blur-sm overflow-x-auto scrollbar-none">
+        {/* ─── Modern 4-Tab Control Bar ─── */}
+        <div className="flex items-center gap-1 p-0.5 bg-muted/60 dark:bg-card/70 rounded-xl border border-border/60 backdrop-blur-sm overflow-x-auto scrollbar-none">
           {tabItems.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -240,14 +240,14 @@ export default function Connections() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex-1 min-w-max py-2 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all select-none whitespace-nowrap shrink-0",
+                  "flex-1 min-w-max py-1.5 px-2.5 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 transition-all select-none whitespace-nowrap shrink-0",
                   isActive
                     ? "bg-primary text-primary-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
                 )}
               >
-                <tab.icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="whitespace-nowrap font-semibold">{tab.label}</span>
+                <tab.icon className="w-3 h-3 shrink-0" />
+                <span className="whitespace-nowrap font-medium text-[11px]">{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
                   <span
                     className={cn(
