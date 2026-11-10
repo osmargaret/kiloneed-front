@@ -21,6 +21,7 @@ import { toast } from "sonner";
 export interface AdItem {
   id: string;
   title: string;
+  description?: string;
   type: string;
   placement: string;
   status: "active" | "paused" | "ended";
@@ -28,11 +29,12 @@ export interface AdItem {
   duration: string;
   remaining: string;
   views: number;
-  follows: number;
-  notificationsSent: number;
-  notificationsReceived: number;
   clicks: number;
+  ctr: string;
+  budget: number;
+  spent: number;
   image: string;
+  targetUrl?: string;
 }
 
 const adTypes = [
@@ -58,12 +60,15 @@ const statusColor = {
 function AdDetailDialog({
   ad,
   onTogglePause,
+  onDelete,
 }: {
   ad: AdItem;
   onTogglePause: (id: string, newStatus: "active" | "paused") => Promise<void>;
+  onDelete?: (id: string) => Promise<void>;
 }) {
   const [currentStatus, setCurrentStatus] = useState<"active" | "paused" | "ended">(ad.status);
   const [isToggling, setIsToggling] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     setCurrentStatus(ad.status);
@@ -73,13 +78,24 @@ function AdDetailDialog({
     if (isToggling || currentStatus === "ended") return;
     const targetStatus = currentStatus === "paused" ? "active" : "paused";
     setIsToggling(true);
-    setCurrentStatus(targetStatus);
     try {
       await onTogglePause(ad.id, targetStatus);
+      setCurrentStatus(targetStatus);
     } catch {
       setCurrentStatus(ad.status);
     } finally {
       setIsToggling(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!onDelete || isDeleting) return;
+    if (!window.confirm("Are you sure you want to delete this ad campaign?")) return;
+    setIsDeleting(true);
+    try {
+      await onDelete(ad.id);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -112,7 +128,7 @@ function AdDetailDialog({
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
         <div className="p-2.5 rounded-xl bg-muted/40 border border-border/60">
           <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-            <Calendar className="h-3 w-3 text-primary" /> Start
+            <Calendar className="h-3 w-3 text-primary" /> Start Date
           </p>
           <p className="text-xs font-semibold text-foreground mt-0.5">{ad.startDate}</p>
         </div>
@@ -126,7 +142,7 @@ function AdDetailDialog({
 
       <div>
         <div className="flex justify-between text-[10px] text-muted-foreground mb-1">
-          <span>Progress</span>
+          <span>Campaign Progress</span>
           <span className="font-medium text-foreground">{ad.remaining} left</span>
         </div>
         <Progress value={progress} className="h-1.5 rounded-full" />
@@ -134,50 +150,66 @@ function AdDetailDialog({
 
       <div className="space-y-2">
         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
-          Live Analytics
+          Real-Time Analytics
         </p>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { label: "Views", value: ad.views.toLocaleString(), icon: Eye },
+            { label: "Views (Impressions)", value: ad.views.toLocaleString(), icon: Eye },
             { label: "Clicks", value: ad.clicks.toLocaleString(), icon: MousePointerClick },
-            { label: "Follows", value: ad.follows.toLocaleString(), icon: UserPlus },
-            { label: "Notifs", value: ad.notificationsSent.toLocaleString(), icon: BellRing },
+            { label: "Click-Through Rate", value: ad.ctr, icon: TrendingUp },
+            { label: "Budget Allocated", value: `₦${(ad.budget || 0).toLocaleString()}`, icon: ShoppingBag },
           ].map((stat) => (
             <div key={stat.label} className="flex items-center gap-2.5 p-2.5 rounded-xl bg-muted/30 border border-border/60">
               <div className="h-7 w-7 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                 <stat.icon className="h-3.5 w-3.5 text-primary" />
               </div>
               <div className="min-w-0">
-                <p className="text-[10px] text-muted-foreground">{stat.label}</p>
-                <p className="text-xs sm:text-sm font-bold text-foreground leading-tight">{stat.value}</p>
+                <p className="text-[10px] text-muted-foreground truncate">{stat.label}</p>
+                <p className="text-xs sm:text-sm font-bold text-foreground leading-tight truncate">{stat.value}</p>
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      {currentStatus !== "ended" && (
-        <div className="pt-2">
+      <div className="pt-2 flex flex-col gap-2">
+        {currentStatus !== "ended" && (
           <Button
             variant="outline"
-            className="w-full gap-2 rounded-xl text-xs font-semibold py-2.5 h-auto transition-all"
+            className={`w-full gap-2 rounded-xl text-xs font-semibold py-2.5 h-auto transition-all ${
+              currentStatus === "paused"
+                ? "border-emerald-500/40 text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-700"
+                : "border-amber-500/40 text-amber-600 hover:bg-amber-500/10 hover:text-amber-700"
+            }`}
             disabled={isToggling}
             onClick={handleToggle}
           >
             {currentStatus === "paused" ? (
               <>
-                <Play className="h-4 w-4 text-emerald-500 fill-emerald-500" />
+                <Play className="h-4 w-4 fill-emerald-500 text-emerald-500" />
                 <span>{isToggling ? "Resuming in real time..." : "Resume Ad"}</span>
               </>
             ) : (
               <>
-                <Pause className="h-4 w-4 text-amber-500 fill-amber-500" />
+                <Pause className="h-4 w-4 fill-amber-500 text-amber-500" />
                 <span>{isToggling ? "Pausing in real time..." : "Pause Ad"}</span>
               </>
             )}
           </Button>
-        </div>
-      )}
+        )}
+
+        {onDelete && (
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={isDeleting}
+            onClick={handleDelete}
+            className="w-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive h-8 rounded-lg"
+          >
+            {isDeleting ? "Deleting..." : "Delete Campaign"}
+          </Button>
+        )}
+      </div>
     </DialogContent>
   );
 }
@@ -195,17 +227,10 @@ const Ads = () => {
     adsApiService
       .getMyAds()
       .then((remoteAds) => {
-        if (Array.isArray(remoteAds) && remoteAds.length > 0) {
+        if (Array.isArray(remoteAds)) {
           processAndSetAds(remoteAds);
         } else {
-          // If user hasn't created ads yet, query active public ads
-          return adsApiService.getAds().then((publicAds) => {
-            if (Array.isArray(publicAds) && publicAds.length > 0) {
-              processAndSetAds(publicAds);
-            } else {
-              setAds([]);
-            }
-          });
+          setAds([]);
         }
       })
       .catch(() => {
@@ -225,10 +250,14 @@ const Ads = () => {
       const remainingDays = Math.max(0, totalDays - elapsedDays);
       const views = Number(ra.impressions || 0);
       const clicks = Number(ra.clicks || 0);
+      const budget = Number(ra.budget || 0);
+      const spent = Number(ra.spent || 0);
+      const ctr = views > 0 ? ((clicks / views) * 100).toFixed(1) + "%" : "0.0%";
 
       return {
         id: String(ra.id),
         title: ra.title,
+        description: ra.description || "",
         type: ra.ad_type || "Image & Text",
         placement: ra.placement || "Marketplace Featured",
         status: (ra.status === "completed" ? "ended" : ra.status || "active") as
@@ -239,13 +268,14 @@ const Ads = () => {
         duration: `${totalDays} days`,
         remaining: `${remainingDays} days`,
         views,
-        follows: Math.round(clicks * 0.15),
-        notificationsSent: Math.round(views * 0.12),
-        notificationsReceived: Math.round(clicks * 0.25),
         clicks,
+        ctr,
+        budget,
+        spent,
         image:
           ra.media_url ||
           "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=600&fit=crop",
+        targetUrl: ra.target_url,
       };
     });
     setAds(mapped);
@@ -273,6 +303,7 @@ const Ads = () => {
       const newAdObj: AdItem = {
         id: serverAd?.id ? String(serverAd.id) : "ad_" + Date.now(),
         title: serverAd?.title || newTitle,
+        description: serverAd?.description || "",
         type: serverAd?.ad_type || selectedAdType || "Image & Text",
         placement: serverAd?.placement || selectedPlacement || "Marketplace Featured",
         status: "active",
@@ -280,10 +311,10 @@ const Ads = () => {
         duration: "14 days",
         remaining: "14 days",
         views: 0,
-        follows: 0,
-        notificationsSent: 0,
-        notificationsReceived: 0,
         clicks: 0,
+        ctr: "0.0%",
+        budget: Number(serverAd?.budget || 25000),
+        spent: 0,
         image: serverAd?.media_url || image,
       };
 
@@ -311,6 +342,17 @@ const Ads = () => {
       setAds((prev) =>
         prev.map((a) => (a.id === id ? { ...a, status: newStatus === "paused" ? "active" : "paused" } : a))
       );
+      throw err;
+    }
+  };
+
+  const handleDeleteAd = async (id: string) => {
+    try {
+      await adsApiService.deleteAd(id);
+      setAds((prev) => prev.filter((a) => a.id !== id));
+      toast.success("Ad campaign deleted successfully in real time!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete ad campaign on server");
       throw err;
     }
   };
@@ -429,7 +471,7 @@ const Ads = () => {
                       </CardContent>
                     </Card>
                   </DialogTrigger>
-                  <AdDetailDialog ad={ad} onTogglePause={togglePause} />
+                  <AdDetailDialog ad={ad} onTogglePause={togglePause} onDelete={handleDeleteAd} />
                 </Dialog>
               ))
             )}

@@ -36,6 +36,7 @@ import {
 import { toast } from "sonner";
 import { Need, NeedChatMessage } from "@/types/need";
 import { needsStore } from "@/services/needsStore";
+import { needsApiService } from "@/services/apiClient";
 import { MentionModal } from "./MentionModal";
 
 interface NeedDetailModalProps {
@@ -66,31 +67,77 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
   const [mentionOpen, setMentionOpen] = useState(false);
   const [isSaved, setIsSaved] = useState(Boolean(need.isBookmarked));
 
-  const currentUserName = localStorage.getItem("kiloneed_user_name") || "John Doe";
+  const [isSending, setIsSending] = useState(false);
+  const currentUserName = localStorage.getItem("kiloneed_user_name") || "You";
 
-  // When modal opens, increment click count once!
+  // When modal opens, increment click count once & load real chats from backend
   useEffect(() => {
     if (open && need) {
       needsStore.incrementClick(need.id);
       onUpdate?.();
+
+      // Fetch live chats from backend
+      needsApiService
+        .getChats(need.id)
+        .then((remoteChats: any) => {
+          if (Array.isArray(remoteChats) && remoteChats.length > 0) {
+            const mapped: NeedChatMessage[] = remoteChats.map((c: any) => ({
+              id: String(c.id),
+              sender: c.sender_user?.name || c.senderUser?.name || c.sender || "Peer",
+              text: c.text,
+              time: c.created_at
+                ? new Date(c.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                : "Just now",
+              isMine: Boolean(c.isMine),
+            }));
+            setChats(mapped);
+          } else {
+            setChats(need.chats || []);
+          }
+        })
+        .catch(() => {
+          setChats(need.chats || []);
+        });
     }
   }, [open, need?.id]);
 
   useEffect(() => {
-    if (need) {
+    if (need && (!chats || chats.length === 0)) {
       setChats(need.chats || []);
     }
   }, [need]);
 
-  const handleSendMessage = () => {
-    if (!chatMessage.trim()) return;
-    const msgText = chatMessage.trim();
-    const newMsg = needsStore.addResponse(need.id, msgText);
-    setChats((prev) => [...prev, newMsg]);
-    setChatMessage("");
-    onUpdate?.();
-    toast.success("Message sent to " + need.author);
+  const handleSendMessage = async (customText?: string) => {
+    const msgText = (customText !== undefined ? customText : chatMessage).trim();
+    if (!msgText || isSending) return;
 
+    const optimisticMsg: NeedChatMessage = {
+      id: "msg_" + Date.now(),
+      sender: currentUserName,
+      text: msgText,
+      time: "Just now",
+      isMine: true,
+    };
+
+    setChats((prev) => [...prev, optimisticMsg]);
+    if (customText === undefined) {
+      setChatMessage("");
+    }
+    setIsSending(true);
+
+    try {
+      await needsApiService.sendChat(need.id, msgText);
+      needsStore.addResponse(need.id, msgText);
+      onUpdate?.();
+      toast.success(`Message sent in real time to ${need.author}`);
+    } catch {
+      // Local copy remains visible
+      needsStore.addResponse(need.id, msgText);
+      onUpdate?.();
+      toast.success(`Message recorded for ${need.author}`);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const handleToggleBookmark = async () => {
@@ -169,19 +216,19 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
             <div className="flex items-center justify-around py-1 px-2.5 mt-2 rounded-lg bg-background/80 border border-border/60 text-[10px]">
               <div className="flex items-center gap-1 text-muted-foreground">
                 <Eye className="h-3 w-3 text-blue-500" />
-                <span className="font-bold text-foreground text-[11px]">{need.analytics?.clicks || 1}</span>
+                <span className="font-bold text-foreground text-[11px]">{need.analytics?.clicks ?? 0}</span>
                 <span>Clicks</span>
               </div>
               <span className="text-border/80">•</span>
               <div className="flex items-center gap-1 text-muted-foreground">
                 <MessageCircle className="h-3 w-3 text-emerald-500" />
-                <span className="font-bold text-foreground text-[11px]">{(need.analytics?.responses || 0) + chats.length}</span>
+                <span className="font-bold text-foreground text-[11px]">{chats.length > 0 ? chats.length : (need.analytics?.responses ?? 0)}</span>
                 <span>Replies</span>
               </div>
               <span className="text-border/80">•</span>
               <div className="flex items-center gap-1 text-muted-foreground">
                 <AtSign className="h-3 w-3 text-purple-500" />
-                <span className="font-bold text-foreground text-[11px]">{need.analytics?.mentions || 0}</span>
+                <span className="font-bold text-foreground text-[11px]">{need.analytics?.mentions ?? 0}</span>
                 <span>Mentions</span>
               </div>
             </div>
@@ -380,7 +427,7 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                 </div>
 
                 {/* Quick Presets */}
-                <div className="flex items-center gap-1 py-1.5 overflow-x-auto scrollbar-none">
+                <div className="flex items-center gap-1.5 py-1.5 overflow-x-auto scrollbar-none">
                   {[
                     "Is your budget negotiable?",
                     "Available for delivery today",
@@ -388,8 +435,9 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                   ].map((preset) => (
                     <button
                       key={preset}
+                      type="button"
                       onClick={() => setChatMessage(preset)}
-                      className="text-[9px] bg-muted/60 hover:bg-muted text-foreground/90 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 border border-border/60 transition-colors"
+                      className="text-[9px] sm:text-[10px] bg-muted/70 hover:bg-primary/10 hover:text-primary hover:border-primary/40 text-foreground/90 px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 border border-border/70 transition-all font-medium cursor-pointer"
                     >
                       {preset}
                     </button>
@@ -397,8 +445,8 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                 </div>
 
                 {/* Message Input & Action Controls Combined in One Clean Row */}
-                <div className="flex items-center gap-1 pt-1.5 border-t border-border">
-                  <div className="flex items-center gap-0.5 shrink-0">
+                <div className="flex items-center gap-1.5 pt-1.5 border-t border-border">
+                  <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={handleToggleBookmark}
@@ -433,15 +481,16 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                     onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
                     placeholder={`Message @${need.author}...`}
                     className="flex-1 h-7.5 text-xs rounded-lg bg-background border-border"
+                    disabled={isSending}
                   />
                   <Button
                     size="sm"
-                    onClick={handleSendMessage}
-                    disabled={!chatMessage.trim()}
+                    onClick={() => handleSendMessage()}
+                    disabled={!chatMessage.trim() || isSending}
                     className="gradient-blue text-primary-foreground h-7.5 px-2.5 rounded-lg gap-1 text-[11px] font-semibold shrink-0"
                   >
                     <Send className="h-3 w-3" />
-                    <span>Send</span>
+                    <span>{isSending ? "..." : "Send"}</span>
                   </Button>
                 </div>
               </div>

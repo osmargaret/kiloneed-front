@@ -132,6 +132,7 @@ export const CreateAdModal: React.FC<CreateAdModalProps> = ({
       const newAdObj: AdItem = {
         id: serverAd?.id ? String(serverAd.id) : "ad_" + Date.now(),
         title: serverAd?.title || title.trim(),
+        description: serverAd?.description || description.trim(),
         type: serverAd?.ad_type || adType,
         placement: serverAd?.placement || placement,
         status: "active",
@@ -139,11 +140,12 @@ export const CreateAdModal: React.FC<CreateAdModalProps> = ({
         duration: `${days} days`,
         remaining: `${days} days`,
         views: 0,
-        follows: 0,
-        notificationsSent: 0,
-        notificationsReceived: 0,
         clicks: 0,
+        ctr: "0.0%",
+        budget: parsedBudget,
+        spent: 0,
         image: serverAd?.media_url || finalImage,
+        targetUrl: targetUrl.trim() || undefined,
       };
 
       onAdCreated(newAdObj);
