@@ -18,13 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   User,
   Lock,
   MapPin,
@@ -77,10 +70,6 @@ export default function Settings() {
   const [isProfilePublic, setIsProfilePublic] = useState(true);
   const [showOnlineStatus, setShowOnlineStatus] = useState(true);
   const [autoAcceptConnections, setAutoAcceptConnections] = useState(false);
-
-  // Preference state
-  const [language, setLanguage] = useState("en");
-  const [currency, setCurrency] = useState("NGN");
 
   // Dialog states
   const [editProfileOpen, setEditProfileOpen] = useState(false);
@@ -319,57 +308,6 @@ export default function Settings() {
                 checked={theme === "dark"}
                 onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
               />
-            </div>
-
-            {/* Currency */}
-            <div className="flex items-center justify-between p-3.5">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-green-500/10 text-green-600 dark:text-green-400 flex items-center justify-center shrink-0 font-bold text-xs">
-                  ₦
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Marketplace Currency</p>
-                  <p className="text-xs text-muted-foreground">Default currency for listings</p>
-                </div>
-              </div>
-              <Select value={currency} onValueChange={(val) => {
-                setCurrency(val);
-                toast.success(`Currency set to ${val}`);
-              }}>
-                <SelectTrigger className="w-28 h-8 text-xs font-medium">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="NGN">NGN (₦)</SelectItem>
-                  <SelectItem value="USD">USD ($)</SelectItem>
-                  <SelectItem value="GBP">GBP (£)</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Language */}
-            <div className="flex items-center justify-between p-3.5">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">Language</p>
-                  <p className="text-xs text-muted-foreground">Application interface language</p>
-                </div>
-              </div>
-              <Select value={language} onValueChange={(val) => {
-                setLanguage(val);
-                toast.success("Language preference updated");
-              }}>
-                <SelectTrigger className="w-28 h-8 text-xs font-medium">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="en">English (US)</SelectItem>
-                  <SelectItem value="fr">Français</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
           </div>
