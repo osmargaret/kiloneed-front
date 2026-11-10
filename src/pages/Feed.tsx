@@ -8,71 +8,32 @@ import { Button } from "@/components/ui/button";
 import {
   Search,
   MapPin,
-  Sparkles,
   ArrowDown,
   ArrowUp,
-  RefreshCw,
   Loader2,
   X,
   SlidersHorizontal,
   ChevronDown,
-  Globe,
-  Users,
-  UserCheck,
-  AlertCircle,
-  FileText,
-  Tag,
   RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Need } from "@/types/need";
 import {
   needsStore,
-  USER_GEOFENCE_RADIUS_KM,
   USER_CURRENT_LOCATION,
 } from "@/services/needsStore";
-
-const CATEGORY_OPTIONS = [
-  { value: "all", label: "All Categories", icon: "🌐" },
-  { value: "Electronics", label: "Electronics", icon: "💻" },
-  { value: "Services", label: "Services", icon: "🔧" },
-  { value: "Automobiles", label: "Automobiles", icon: "🚗" },
-  { value: "Housing & Real Estates", label: "Housing & Real Estates", icon: "🏠" },
-  { value: "Jobs", label: "Jobs", icon: "💼" },
-  { value: "Fashion & Clothing", label: "Fashion & Clothing", icon: "👗" },
-  { value: "Food & Beverages", label: "Food & Beverages", icon: "🍔" },
-  { value: "Education", label: "Education", icon: "📚" },
-  { value: "Health & Medical", label: "Health & Medical", icon: "🏥" },
-  { value: "Events", label: "Events", icon: "🎉" },
-];
-
-const TYPE_OPTIONS = [
-  { value: "all", label: "All Types", icon: Sparkles },
-  { value: "public", label: "Public", icon: Globe },
-  { value: "connections", label: "Connections", icon: Users },
-  { value: "groups", label: "Groups", icon: UserCheck },
-  { value: "urgent", label: "Urgent", icon: AlertCircle },
-  { value: "media", label: "With Media", icon: FileText },
-];
 
 const DISTANCE_OPTIONS = [
   { value: 5, label: "5 km" },
   { value: 10, label: "10 km" },
   { value: 25, label: "25 km" },
-  { value: 50, label: "50 km (Geofence)" },
-  { value: 100, label: "100 km" },
-  { value: 9999, label: "Any Distance" },
+  { value: 50, label: "50 km" },
 ];
-
-type FilterTab = "all" | "category" | "type" | "distance";
 
 export const Feed = () => {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("all");
-  const [selectedType, setSelectedType] = useState<string>("all");
   const [selectedDistance, setSelectedDistance] = useState<number>(50);
   const [showFilters, setShowFilters] = useState(false);
-  const [activeTab, setActiveTab] = useState<FilterTab>("all");
 
   const [page, setPage] = useState(1);
   const [pageSize] = useState(4); // Load 4 items per batch for smooth infinite scrolling
@@ -84,21 +45,18 @@ export const Feed = () => {
   const feedBottomRef = useRef<HTMLDivElement>(null);
   const observerTargetRef = useRef<HTMLDivElement>(null);
 
-  const activeFiltersCount =
-    (selectedCategory !== "all" ? 1 : 0) +
-    (selectedType !== "all" ? 1 : 0) +
-    (selectedDistance !== 50 ? 1 : 0);
+  const activeFiltersCount = selectedDistance !== 50 ? 1 : 0;
 
   // Load needs from store based on current criteria
   const loadNeeds = useCallback(
     (currentPage: number = 1, append: boolean = false) => {
       const result = needsStore.getNeeds({
         searchQuery,
-        category: selectedCategory,
-        type: selectedType,
+        category: "all",
+        type: "all",
         maxDistanceKm: selectedDistance,
-        ignoreGeofence: selectedDistance === 9999,
-        ignoreIndustry: selectedCategory === "all",
+        ignoreGeofence: false,
+        ignoreIndustry: true,
         page: currentPage,
         pageSize,
       });
@@ -111,7 +69,7 @@ export const Feed = () => {
       setTotalCount(result.totalCount);
       setHasMore(result.hasMore);
     },
-    [searchQuery, selectedCategory, selectedType, selectedDistance, pageSize]
+    [searchQuery, selectedDistance, pageSize]
   );
 
   // Initial backend sync on component mount
@@ -125,7 +83,7 @@ export const Feed = () => {
   useEffect(() => {
     setPage(1);
     loadNeeds(1, false);
-  }, [searchQuery, selectedCategory, selectedType, selectedDistance, loadNeeds]);
+  }, [searchQuery, selectedDistance, loadNeeds]);
 
   // Infinite Scroll IntersectionObserver
   useEffect(() => {
@@ -163,21 +121,14 @@ export const Feed = () => {
   };
 
   const resetFilters = () => {
-    setSelectedCategory("all");
-    setSelectedType("all");
     setSelectedDistance(50);
     setSearchQuery("");
-    toast.success("Filters reset to default");
+    toast.success("Filters reset to default 50km geofence");
   };
 
   const scrollToTop = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const scrollToBottom = () => {
     feedBottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  };
-
-  const openFilterTab = (tab: FilterTab) => {
-    setActiveTab(tab);
-    setShowFilters(true);
   };
 
   return (
@@ -209,16 +160,13 @@ export const Feed = () => {
             <Button
               variant="outline"
               size="icon"
-              onClick={() => {
-                setActiveTab("all");
-                setShowFilters(!showFilters);
-              }}
+              onClick={() => setShowFilters(!showFilters)}
               className={`h-10 w-10 rounded-2xl shrink-0 relative transition-all ${
                 showFilters || activeFiltersCount > 0
                   ? "border-primary text-primary bg-primary/10"
                   : "border-border"
               }`}
-              title="Filters: Category, Type & Distance"
+              title="Filter by Distance"
             >
               <SlidersHorizontal className="h-4 w-4" />
               {activeFiltersCount > 0 && (
@@ -234,49 +182,15 @@ export const Feed = () => {
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
               {/* Distance Quick Pill */}
               <button
-                onClick={() => openFilterTab("distance")}
-                className={`flex items-center gap-1 h-7.5 px-2.5 rounded-xl border text-[11px] font-medium shrink-0 transition-all ${
+                onClick={() => setShowFilters(!showFilters)}
+                className={`flex items-center gap-1 h-7 px-2.5 rounded-lg border text-[11px] font-medium shrink-0 transition-all ${
                   selectedDistance !== 50
                     ? "bg-primary/10 border-primary text-primary font-semibold"
                     : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
                 }`}
               >
                 <MapPin className="h-3 w-3 text-primary shrink-0" />
-                <span>{selectedDistance === 9999 ? "Any Dist" : `${selectedDistance}km`}</span>
-                <ChevronDown className="h-2.5 w-2.5 opacity-60 shrink-0" />
-              </button>
-
-              {/* Category Quick Pill */}
-              <button
-                onClick={() => openFilterTab("category")}
-                className={`flex items-center gap-1 h-7.5 px-2.5 rounded-xl border text-[11px] font-medium shrink-0 transition-all ${
-                  selectedCategory !== "all"
-                    ? "bg-primary/10 border-primary text-primary font-semibold"
-                    : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Tag className="h-3 w-3 text-primary shrink-0" />
-                <span className="truncate max-w-[110px]">
-                  {selectedCategory === "all" ? "Category" : selectedCategory}
-                </span>
-                <ChevronDown className="h-2.5 w-2.5 opacity-60 shrink-0" />
-              </button>
-
-              {/* Type Quick Pill */}
-              <button
-                onClick={() => openFilterTab("type")}
-                className={`flex items-center gap-1 h-7.5 px-2.5 rounded-xl border text-[11px] font-medium shrink-0 transition-all ${
-                  selectedType !== "all"
-                    ? "bg-primary/10 border-primary text-primary font-semibold"
-                    : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Sparkles className="h-3 w-3 text-primary shrink-0" />
-                <span className="truncate max-w-[90px]">
-                  {selectedType === "all"
-                    ? "Type"
-                    : TYPE_OPTIONS.find((t) => t.value === selectedType)?.label}
-                </span>
+                <span>{`${selectedDistance}km`}</span>
                 <ChevronDown className="h-2.5 w-2.5 opacity-60 shrink-0" />
               </button>
 
@@ -284,8 +198,8 @@ export const Feed = () => {
               {activeFiltersCount > 0 && (
                 <button
                   onClick={resetFilters}
-                  className="flex items-center gap-1 h-7.5 px-2 rounded-xl border border-destructive/30 bg-destructive/10 text-destructive text-[11px] font-semibold shrink-0 hover:bg-destructive/20 transition-colors"
-                  title="Reset all filters"
+                  className="flex items-center gap-1 h-7 px-2 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-[11px] font-semibold shrink-0 hover:bg-destructive/20 transition-colors"
+                  title="Reset distance to 50km"
                 >
                   <RotateCcw className="h-2.5 w-2.5" />
                   <span>Reset</span>
@@ -296,27 +210,26 @@ export const Feed = () => {
             {/* Jump to newest button */}
             <button
               onClick={scrollToBottom}
-              className="text-primary hover:underline font-semibold flex items-center gap-1 shrink-0 text-[11px] ml-1"
+              className="text-primary hover:underline font-semibold flex items-center gap-1 shrink-0 text-[11px] ml-auto"
               title="Jump down to newest needs"
             >
               <ArrowDown className="h-3 w-3" />
-              <span className="hidden min-[370px]:inline whitespace-nowrap">Jump to newest</span>
-              <span className="min-[370px]:hidden whitespace-nowrap">Newest</span>
+              <span className="whitespace-nowrap">Jump to newest</span>
             </button>
           </div>
 
-          {/* Expandable Filter Sheet / Controls */}
+          {/* Expandable Distance Filter Sheet */}
           {showFilters && (
-            <div className="p-3.5 rounded-2xl bg-card border border-border shadow-card space-y-4 animate-in fade-in duration-200">
+            <div className="p-3 rounded-xl bg-card border border-border shadow-card space-y-3 animate-in fade-in duration-200">
               
               {/* Header inside filter sheet */}
-              <div className="flex items-center justify-between border-b border-border pb-2.5">
-                <div className="flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-primary" />
-                  <span className="text-xs font-bold text-foreground">Filter Needs</span>
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <div className="flex items-center gap-1.5">
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+                  <span className="text-xs font-semibold text-foreground">Filter Needs</span>
                   {activeFiltersCount > 0 && (
-                    <Badge variant="secondary" className="text-[10px] h-4.5 px-1.5">
-                      {activeFiltersCount} active
+                    <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
+                      Active
                     </Badge>
                   )}
                 </div>
@@ -332,121 +245,50 @@ export const Feed = () => {
                   )}
                   <button
                     onClick={() => setShowFilters(false)}
-                    className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+                    className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
 
-              {/* 1. Category Filter */}
-              {(activeTab === "all" || activeTab === "category") && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Tag className="h-3.5 w-3.5 text-primary" />
-                      Filter by Category
-                    </label>
-                    <span className="text-[10px] text-muted-foreground">
-                      {selectedCategory === "all" ? "Showing All" : selectedCategory}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CATEGORY_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        onClick={() => setSelectedCategory(opt.value)}
-                        className={`text-xs px-2.5 py-1.5 rounded-xl border transition-all flex items-center gap-1.5 ${
-                          selectedCategory === opt.value
-                            ? "gradient-blue text-primary-foreground font-bold border-transparent shadow-xs"
-                            : "border-border hover:bg-muted text-foreground"
-                        }`}
-                      >
-                        <span>{opt.icon}</span>
-                        <span>{opt.label}</span>
-                      </button>
-                    ))}
-                  </div>
+              {/* Distance Filter */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
+                    <MapPin className="h-3 w-3 text-primary" />
+                    Filter by Distance
+                  </label>
+                  <span className="text-[10px] text-muted-foreground">
+                    Within {selectedDistance} km of {USER_CURRENT_LOCATION}
+                  </span>
                 </div>
-              )}
-
-              {/* 2. Type Filter */}
-              {(activeTab === "all" || activeTab === "type") && (
-                <div className="space-y-1.5 pt-2 border-t border-border">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5 text-primary" />
-                      Filter by Type / Source
-                    </label>
-                    <span className="text-[10px] text-muted-foreground">
-                      {selectedType === "all"
-                        ? "Showing All"
-                        : TYPE_OPTIONS.find((t) => t.value === selectedType)?.label}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TYPE_OPTIONS.map((opt) => {
-                      const Icon = opt.icon;
-                      return (
-                        <button
-                          key={opt.value}
-                          onClick={() => setSelectedType(opt.value)}
-                          className={`text-xs px-2.5 py-1.5 rounded-xl border transition-all flex items-center gap-1.5 ${
-                            selectedType === opt.value
-                              ? "gradient-blue text-primary-foreground font-bold border-transparent shadow-xs"
-                              : "border-border hover:bg-muted text-foreground"
-                          }`}
-                        >
-                          <Icon className="h-3 w-3" />
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {DISTANCE_OPTIONS.map((dist) => (
+                    <button
+                      key={dist.value}
+                      onClick={() => setSelectedDistance(dist.value)}
+                      className={`text-[11px] py-1.5 px-2 rounded-lg border text-center transition-all ${
+                        selectedDistance === dist.value
+                          ? "gradient-blue text-primary-foreground font-semibold border-transparent shadow-xs"
+                          : "border-border hover:bg-muted text-foreground bg-muted/20"
+                      }`}
+                    >
+                      {dist.label}
+                    </button>
+                  ))}
                 </div>
-              )}
-
-              {/* 3. Distance Filter */}
-              {(activeTab === "all" || activeTab === "distance") && (
-                <div className="space-y-1.5 pt-2 border-t border-border">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-primary" />
-                      Filter by Distance
-                    </label>
-                    <span className="text-[10px] text-muted-foreground">
-                      {selectedDistance === 9999
-                        ? "Any Distance"
-                        : `Within ${selectedDistance} km of ${USER_CURRENT_LOCATION}`}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                    {DISTANCE_OPTIONS.map((dist) => (
-                      <button
-                        key={dist.value}
-                        onClick={() => setSelectedDistance(dist.value)}
-                        className={`text-xs px-2 py-1.5 rounded-xl border text-center transition-all ${
-                          selectedDistance === dist.value
-                            ? "gradient-blue text-primary-foreground font-bold border-transparent shadow-xs"
-                            : "border-border hover:bg-muted text-foreground"
-                        }`}
-                      >
-                        {dist.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              </div>
 
               {/* Bottom Done button */}
               <div className="pt-2 border-t border-border flex items-center justify-between">
                 <span className="text-[11px] text-muted-foreground">
-                  {totalCount} needs match your criteria
+                  {totalCount} {totalCount === 1 ? "need matches" : "needs match"} your criteria
                 </span>
                 <Button
                   size="sm"
                   onClick={() => setShowFilters(false)}
-                  className="gradient-blue text-primary-foreground text-xs font-semibold h-8 rounded-xl px-4"
+                  className="gradient-blue text-primary-foreground text-[11px] font-semibold h-7 rounded-lg px-3"
                 >
                   Done
                 </Button>
