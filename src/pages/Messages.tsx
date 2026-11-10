@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { messagesApiService } from "@/services/apiClient";
 import { MobileLayout } from "@/components/MobileLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -63,12 +63,17 @@ const Messages = () => {
   const [locationOpen, setLocationOpen] = useState(false);
   const [conversations, setConversations] =
     useState<Record<string, MessageItem[]>>({});
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Poll conversations list in background every 4s for real-time thread updates
   useEffect(() => {
-    messagesApiService
-      .getConversations()
-      .then((remoteConvs) => {
-        if (Array.isArray(remoteConvs)) {
+    let isMounted = true;
+
+    const fetchThreadList = () => {
+      messagesApiService
+        .getConversations()
+        .then((remoteConvs) => {
+          if (!isMounted || !Array.isArray(remoteConvs)) return;
           const loadedThreads: MessageThread[] = remoteConvs.map((rc: any) => ({
             id: String(rc.id),
             type: "need",
@@ -87,16 +92,29 @@ const Messages = () => {
             ],
           }));
           setNeedThreads(loadedThreads);
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    };
+
+    fetchThreadList();
+    const interval = setInterval(fetchThreadList, 4000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
   }, []);
 
+  // Poll active conversation every 2.5s for real-time incoming messages
   useEffect(() => {
-    if (selectedThread) {
+    if (!selectedThread || view !== "conversation") return;
+
+    let isSubscribed = true;
+
+    const fetchCurrentConversation = () => {
       messagesApiService
         .getConversation(selectedThread.id)
         .then((res: any) => {
+          if (!isSubscribed) return;
           if (Array.isArray(res?.messages)) {
             const msgs: MessageItem[] = res.messages.map((m: any) => ({
               id: String(m.id),
@@ -107,12 +125,36 @@ const Messages = () => {
               mediaUrl: m.media_url,
             }));
             const guestId = selectedGuest?.id || selectedThread.guests[0]?.id || selectedThread.id;
-            setConversations((prev) => ({ ...prev, [guestId]: msgs }));
+            setConversations((prev) => {
+              const prevMsgs = prev[guestId] || [];
+              if (
+                prevMsgs.length === msgs.length &&
+                prevMsgs[prevMsgs.length - 1]?.id === msgs[msgs.length - 1]?.id &&
+                prevMsgs[prevMsgs.length - 1]?.text === msgs[msgs.length - 1]?.text
+              ) {
+                return prev;
+              }
+              return { ...prev, [guestId]: msgs };
+            });
           }
         })
         .catch(() => {});
+    };
+
+    fetchCurrentConversation();
+    const pollInterval = setInterval(fetchCurrentConversation, 2500);
+    return () => {
+      isSubscribed = false;
+      clearInterval(pollInterval);
+    };
+  }, [selectedThread, selectedGuest, view]);
+
+  // Auto-scroll to bottom of conversation
+  useEffect(() => {
+    if (view === "conversation") {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
-  }, [selectedThread, selectedGuest]);
+  }, [conversations, view, selectedGuest]);
 
   const handleThreadClick = (thread: MessageThread) => {
     if (thread.status === "expired") return;
@@ -142,13 +184,13 @@ const Messages = () => {
     setAttachedFile(null);
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!newMessage.trim() && !attachedFile) return;
     if (attachedFile) {
       toast.success(`${attachedFile.type === "image" ? "Image" : "Video"} sent!`);
       setAttachedFile(null);
     }
-    if (newMessage.trim() && selectedGuest) {
+    if (newMessage.trim() && selectedGuest && selectedThread) {
       const msgText = newMessage.trim();
       const item: MessageItem = {
         id: `m-${Date.now()}`,
@@ -161,7 +203,7 @@ const Messages = () => {
         ...prev,
         [selectedGuest.id]: [...(prev[selectedGuest.id] || []), item],
       }));
-      if (selectedThread) { messagesApiService.sendMessage(selectedThread.id, msgText).catch(() => {}); }
+      messagesApiService.sendMessage(selectedThread.id, msgText).catch(() => {});
       toast.success("Message sent!");
     }
     setNewMessage("");
@@ -260,6 +302,7 @@ const Messages = () => {
                 ))
               )}
             </div>
+            <div ref={messagesEndRef} />
           </ScrollArea>
 
           {/* Input area pinned to bottom */}

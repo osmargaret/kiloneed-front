@@ -499,12 +499,21 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
             })}
           </div>
 
-          <Button
-            onClick={() => setCatOpen(false)}
-            className="w-full gradient-blue text-primary-foreground font-bold rounded-xl h-10"
-          >
-            Done ({selectedCats.length} selected)
-          </Button>
+          <div className="flex gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => setCatOpen(false)}
+              className="flex-1 rounded-xl h-9 text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => setCatOpen(false)}
+              className="flex-1 gradient-blue text-primary-foreground font-bold rounded-xl h-9 text-xs"
+            >
+              Done ({selectedCats.length} selected)
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -589,12 +598,21 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
             </div>
           </div>
 
-          <Button
-            onClick={() => setExpiresOpen(false)}
-            className="w-full gradient-blue text-primary-foreground font-bold rounded-xl h-10"
-          >
-            Save Expiry Window
-          </Button>
+          <div className="flex gap-2 pt-2">
+            <Button
+              variant="outline"
+              onClick={() => setExpiresOpen(false)}
+              className="flex-1 rounded-xl h-9 text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => setExpiresOpen(false)}
+              className="flex-1 gradient-blue text-primary-foreground font-bold rounded-xl h-9 text-xs"
+            >
+              Save Expiry Window
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

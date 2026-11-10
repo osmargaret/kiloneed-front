@@ -610,91 +610,92 @@ export default function Settings() {
 
       {/* ─── Edit Personal Details Dialog ─── */}
       <Dialog open={editProfileOpen} onOpenChange={setEditProfileOpen}>
-        <DialogContent className="max-w-md w-[calc(100vw-2rem)] rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-base flex items-center gap-2">
-              <User className="h-5 w-5 text-primary" />
+        <DialogContent className="max-w-md w-[calc(100vw-1.5rem)] max-h-[85dvh] rounded-2xl flex flex-col p-4 sm:p-5 overflow-hidden">
+          <DialogHeader className="shrink-0 pb-1">
+            <DialogTitle className="text-sm font-semibold flex items-center gap-1.5 text-foreground">
+              <User className="h-4 w-4 text-primary" />
               Edit Personal Information
             </DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription className="text-[11px] text-muted-foreground">
               Update your public merchant details and contact info.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3 py-2">
+          <div className="space-y-2.5 py-2 overflow-y-auto flex-1 pr-1 overscroll-contain">
             <div>
-              <Label className="text-xs font-medium">Full Name</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Full Name</Label>
               <Input
                 value={tempName}
                 onChange={(e) => setTempName(e.target.value)}
                 placeholder="Your full name"
-                className="mt-1"
+                className="mt-1 h-8 text-xs rounded-lg px-2.5 bg-background border-border"
               />
             </div>
 
             <div>
-              <Label className="text-xs font-medium">Headline / Bio</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Headline / Bio</Label>
               <Input
                 value={tempHeadline}
                 onChange={(e) => setTempHeadline(e.target.value)}
                 placeholder="e.g. Electronics & Tech Merchant"
-                className="mt-1"
+                className="mt-1 h-8 text-xs rounded-lg px-2.5 bg-background border-border"
               />
             </div>
 
             <div>
-              <Label className="text-xs font-medium">Username / Handle</Label>
-              <div className="flex items-center gap-1 mt-1">
-                <span className="text-xs text-muted-foreground px-2 py-2 bg-muted rounded-l-md border border-r-0 border-input">@</span>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Username / Handle</Label>
+              <div className="flex items-center mt-1">
+                <span className="text-xs text-muted-foreground px-2 h-8 flex items-center bg-muted rounded-l-lg border border-r-0 border-input">@</span>
                 <Input
                   value={tempHandle}
                   onChange={(e) => setTempHandle(e.target.value)}
                   placeholder="username"
-                  className="rounded-l-none"
+                  className="rounded-l-none h-8 text-xs rounded-r-lg px-2.5 bg-background border-border"
                 />
               </div>
             </div>
 
             <div>
-              <Label className="text-xs font-medium">Email Address</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Email Address</Label>
               <Input
                 type="email"
                 value={tempEmail}
                 onChange={(e) => setTempEmail(e.target.value)}
                 placeholder="name@example.com"
-                className="mt-1"
+                className="mt-1 h-8 text-xs rounded-lg px-2.5 bg-background border-border"
               />
             </div>
 
             <div>
-              <Label className="text-xs font-medium">Phone Number</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Phone Number</Label>
               <Input
                 type="tel"
                 value={tempPhone}
                 onChange={(e) => setTempPhone(e.target.value)}
                 placeholder="+234 ..."
-                className="mt-1"
+                className="mt-1 h-8 text-xs rounded-lg px-2.5 bg-background border-border"
               />
             </div>
 
             <div>
-              <Label className="text-xs font-medium">City / State</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">City / State</Label>
               <div className="flex items-center gap-1.5 mt-1">
-                <MapPin className="w-4 h-4 text-muted-foreground shrink-0" />
+                <MapPin className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                 <Input
                   value={tempLocation}
                   onChange={(e) => setTempLocation(e.target.value)}
                   placeholder="e.g. Ikeja, Lagos"
+                  className="h-8 text-xs rounded-lg px-2.5 bg-background border-border"
                 />
               </div>
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2">
-            <Button variant="outline" onClick={() => setEditProfileOpen(false)}>
+          <DialogFooter className="shrink-0 pt-3 border-t border-border flex flex-row items-center justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setEditProfileOpen(false)} className="flex-1 sm:flex-none h-8 text-xs rounded-lg">
               Cancel
             </Button>
-            <Button className="gradient-blue text-primary-foreground" onClick={handleSaveProfile}>
+            <Button size="sm" className="flex-1 sm:flex-none gradient-blue text-primary-foreground font-semibold h-8 text-xs rounded-lg" onClick={handleSaveProfile}>
               Save Changes
             </Button>
           </DialogFooter>
@@ -703,57 +704,57 @@ export default function Settings() {
 
       {/* ─── Change Password Dialog ─── */}
       <Dialog open={changePasswordOpen} onOpenChange={setChangePasswordOpen}>
-        <DialogContent className="max-w-md w-[calc(100vw-2rem)] rounded-2xl">
-          <DialogHeader>
-            <DialogTitle className="text-base flex items-center gap-2">
-              <Lock className="h-5 w-5 text-primary" />
+        <DialogContent className="max-w-md w-[calc(100vw-1.5rem)] max-h-[85dvh] rounded-2xl flex flex-col p-4 sm:p-5 overflow-hidden">
+          <DialogHeader className="shrink-0 pb-1">
+            <DialogTitle className="text-sm font-semibold flex items-center gap-1.5 text-foreground">
+              <Lock className="h-4 w-4 text-primary" />
               Change Password
             </DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription className="text-[11px] text-muted-foreground">
               Choose a strong password to keep your account safe.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3 py-2">
+          <div className="space-y-2.5 py-2 overflow-y-auto flex-1 pr-1 overscroll-contain">
             <div>
-              <Label className="text-xs font-medium">Current Password</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Current Password</Label>
               <Input
                 type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Enter current password"
-                className="mt-1"
+                className="mt-1 h-8 text-xs rounded-lg px-2.5 bg-background border-border"
               />
             </div>
 
             <div>
-              <Label className="text-xs font-medium">New Password</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">New Password</Label>
               <Input
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="mt-1"
+                className="mt-1 h-8 text-xs rounded-lg px-2.5 bg-background border-border"
               />
             </div>
 
             <div>
-              <Label className="text-xs font-medium">Confirm New Password</Label>
+              <Label className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Confirm New Password</Label>
               <Input
                 type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-type new password"
-                className="mt-1"
+                className="mt-1 h-8 text-xs rounded-lg px-2.5 bg-background border-border"
               />
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2">
-            <Button variant="outline" onClick={() => setChangePasswordOpen(false)}>
+          <DialogFooter className="shrink-0 pt-3 border-t border-border flex flex-row items-center justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => setChangePasswordOpen(false)} className="flex-1 sm:flex-none h-8 text-xs rounded-lg">
               Cancel
             </Button>
-            <Button className="gradient-blue text-primary-foreground" onClick={handleUpdatePassword}>
+            <Button size="sm" className="flex-1 sm:flex-none gradient-blue text-primary-foreground font-semibold h-8 text-xs rounded-lg" onClick={handleUpdatePassword}>
               Update Password
             </Button>
           </DialogFooter>
