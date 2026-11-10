@@ -205,18 +205,20 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
       <div className="gradient-card rounded-xl border border-border/80 bg-card overflow-hidden">
         {/* Collapsed / Prompt header */}
         <div
-          className={`flex ${expanded ? "items-start" : "items-center"} gap-2 p-2 sm:p-2.5 cursor-pointer`}
+          className={`flex ${expanded ? "items-start" : "items-center"} gap-2.5 p-2.5 sm:p-3 cursor-pointer`}
           onClick={() => !expanded && setExpanded(true)}
         >
-          <Avatar className="h-6.5 w-6.5 sm:h-7 sm:w-7 shrink-0 ring-1 ring-border shadow-xs mt-0.5">
-            <AvatarImage src={userAvatar} alt={userName} className="object-cover" />
-            <AvatarFallback className="gradient-blue text-[9px] font-bold text-primary-foreground">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
+          <div className="h-8 w-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px] rounded-full overflow-hidden shrink-0 ring-1 ring-border shadow-xs mt-0.5">
+            <Avatar className="h-full w-full">
+              <AvatarImage src={userAvatar} alt={userName} className="h-full w-full object-cover" />
+              <AvatarFallback className="gradient-blue text-[10px] font-bold text-primary-foreground h-full w-full flex items-center justify-center">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+          </div>
 
           {!expanded ? (
-            <div className="flex-1 rounded-full border border-border bg-muted/40 hover:bg-muted/70 px-2.5 py-1 text-[11px] text-muted-foreground flex items-center justify-between transition-colors gap-2">
+            <div className="flex-1 min-w-0 rounded-full border border-border bg-muted/40 hover:bg-muted/70 px-3 py-1.5 text-[11px] text-muted-foreground flex items-center justify-between transition-colors gap-2">
               <span className="truncate">What do you need? Post a request...</span>
               <div className="h-5 w-5 rounded-full gradient-blue flex items-center justify-center text-primary-foreground shrink-0 shadow-xs">
                 <Send className="h-2.5 w-2.5 -ml-0.5" />
@@ -224,8 +226,8 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
             </div>
           ) : (
             <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between mb-0.5 text-[10px] text-muted-foreground gap-2">
-                <span className="font-semibold text-foreground text-[10px] truncate">Create a New Need</span>
+              <div className="flex items-center justify-between mb-1 text-[10px] text-muted-foreground gap-2">
+                <span className="font-semibold text-foreground text-[11px] truncate">Create a New Need</span>
                 <span className="text-primary font-medium text-[9px] shrink-0 whitespace-nowrap">Default expiry: 24h</span>
               </div>
               <textarea
@@ -234,7 +236,7 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Describe what product, service, or assistance you need..."
                 rows={2}
-                className="w-full bg-transparent text-[11px] text-foreground placeholder:text-muted-foreground resize-none focus:outline-none leading-snug"
+                className="w-full bg-transparent text-xs text-foreground placeholder:text-muted-foreground resize-none focus:outline-none leading-relaxed"
               />
             </div>
           )}
@@ -430,7 +432,7 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 <Button
                   onClick={handlePost}
                   disabled={!text.trim() && mediaFiles.length === 0}
-                  className="gradient-blue text-primary-foreground font-semibold text-[10px] h-6.5 px-2.5 rounded-md shadow-glow gap-1"
+                  className="gradient-blue text-primary-foreground font-semibold text-xs h-7.5 px-3 rounded-lg shadow-glow gap-1"
                 >
                   <Send className="h-2.5 w-2.5" />
                   Post Need

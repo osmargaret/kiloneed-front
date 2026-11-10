@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { messagesApiService } from "@/services/apiClient";
 import { MobileLayout } from "@/components/MobileLayout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,6 +65,81 @@ const Messages = () => {
   const [conversations, setConversations] =
     useState<Record<string, MessageItem[]>>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+
+  // Handle direct navigation to open chat with a seller or need author
+  useEffect(() => {
+    const state = location.state as {
+      recipient?: string;
+      recipientId?: string | number;
+      productTitle?: string;
+      productPrice?: number;
+      productId?: number;
+      productImage?: string;
+      initialText?: string;
+      threadType?: "need" | "commodity";
+    } | null;
+
+    if (!state || (!state.recipient && !state.productTitle)) return;
+
+    const sellerName = state.recipient || "Seller";
+    const guestId = state.recipientId ? String(state.recipientId) : `seller-${state.productId || Date.now()}`;
+    const threadTitle = state.productTitle ? state.productTitle : `Chat with ${sellerName}`;
+    const threadType = state.threadType || "commodity";
+
+    const targetGuest: ThreadGuest = {
+      id: guestId,
+      name: sellerName,
+      avatar: state.productImage || "",
+      lastMessage: state.initialText || "Interested in listing",
+      time: "Just now",
+      unread: 0,
+    };
+
+    const targetThread: MessageThread = {
+      id: `thread-${state.productId || Date.now()}`,
+      type: threadType,
+      title: threadTitle,
+      status: "active",
+      unread: 0,
+      guests: [targetGuest],
+    };
+
+    if (threadType === "commodity") {
+      setActiveTab("commodities");
+      setCommodityThreads((prev) => {
+        const exists = prev.find((t) => t.guests.some((g) => g.name === sellerName || g.id === guestId));
+        return exists ? prev : [targetThread, ...prev];
+      });
+    } else {
+      setActiveTab("needs");
+      setNeedThreads((prev) => {
+        const exists = prev.find((t) => t.guests.some((g) => g.name === sellerName || g.id === guestId));
+        return exists ? prev : [targetThread, ...prev];
+      });
+    }
+
+    setSelectedThread(targetThread);
+    setSelectedGuest(targetGuest);
+    setView("conversation");
+
+    if (state.initialText) {
+      setNewMessage(state.initialText);
+    }
+
+    // Connect to real backend conversation if valid user ID exists
+    if (state.recipientId) {
+      messagesApiService
+        .startConversation(state.recipientId)
+        .then((res: any) => {
+          if (res?.conversationId) {
+            const realId = String(res.conversationId);
+            setSelectedThread((prev) => (prev ? { ...prev, id: realId } : prev));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [location.state]);
 
   // Poll conversations list in background every 4s for real-time thread updates
   useEffect(() => {
@@ -76,7 +152,7 @@ const Messages = () => {
           if (!isMounted || !Array.isArray(remoteConvs)) return;
           const loadedThreads: MessageThread[] = remoteConvs.map((rc: any) => ({
             id: String(rc.id),
-            type: "need",
+            type: rc.type === "commodity" ? "commodity" : "need",
             title: rc.title || `Conversation #${rc.id}`,
             status: "active",
             unread: rc.unread ? 1 : 0,
@@ -91,7 +167,16 @@ const Messages = () => {
               },
             ],
           }));
-          setNeedThreads(loadedThreads);
+          const needs = loadedThreads.filter((t) => t.type !== "commodity");
+          const commodities = loadedThreads.filter((t) => t.type === "commodity");
+          setNeedThreads((prev) => {
+            const extra = prev.filter((p) => p.id.startsWith("thread-"));
+            return [...extra, ...needs];
+          });
+          setCommodityThreads((prev) => {
+            const extra = prev.filter((p) => p.id.startsWith("thread-"));
+            return [...extra, ...commodities];
+          });
         })
         .catch(() => {});
     };
@@ -203,7 +288,24 @@ const Messages = () => {
         ...prev,
         [selectedGuest.id]: [...(prev[selectedGuest.id] || []), item],
       }));
-      messagesApiService.sendMessage(selectedThread.id, msgText).catch(() => {});
+
+      const numThreadId = Number(selectedThread.id);
+      if (!isNaN(numThreadId) && numThreadId > 0) {
+        messagesApiService.sendMessage(numThreadId, msgText).catch(() => {});
+      } else {
+        const numGuestId = Number(selectedGuest.id);
+        if (!isNaN(numGuestId) && numGuestId > 0) {
+          messagesApiService
+            .startConversation(numGuestId)
+            .then((res: any) => {
+              if (res?.conversationId) {
+                setSelectedThread((prev) => (prev ? { ...prev, id: String(res.conversationId) } : prev));
+                messagesApiService.sendMessage(res.conversationId, msgText).catch(() => {});
+              }
+            })
+            .catch(() => {});
+        }
+      }
       toast.success("Message sent!");
     }
     setNewMessage("");

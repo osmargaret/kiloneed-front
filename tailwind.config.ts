@@ -13,6 +13,10 @@ export default {
       },
     },
     extend: {
+      spacing: {
+        '6.5': '1.625rem',
+        '7.5': '1.875rem',
+      },
       fontFamily: {
         display: ['Space Grotesk', 'sans-serif'],
         body: ['Inter', 'sans-serif'],

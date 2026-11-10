@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
-import { useSearchParams, useLocation } from "react-router-dom";
+import { useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { MobileLayout } from "@/components/MobileLayout";
 import { Input } from "@/components/ui/input";
@@ -639,6 +639,7 @@ export default function Marketplace() {
   // Search parameters
   const [searchParams, setSearchParams] = useSearchParams();
   const locationState = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     productsApiService
@@ -746,6 +747,25 @@ export default function Marketplace() {
 
   const toggleSave = (id: number) => {
     setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, saved: !p.saved } : p)));
+  };
+
+  const handleContactSeller = (product: Product) => {
+    const sellerId = (product as any).user_id || (product as any).userId || (product as any).seller_id;
+    const initialText = `Hi ${product.seller}, I'm interested in "${product.title}" (${tenantConfig.currency.symbol}${product.price.toLocaleString()}). Is it still available?`;
+
+    setSelectedProduct(null);
+    navigate("/messages", {
+      state: {
+        recipient: product.seller,
+        recipientId: sellerId,
+        productTitle: product.title,
+        productPrice: product.price,
+        productId: product.id,
+        productImage: product.image,
+        initialText,
+        threadType: "commodity",
+      },
+    });
   };
 
   // Sell Listing state
@@ -2161,8 +2181,8 @@ export default function Marketplace() {
                   {selectedProduct.saved ? "Saved" : "Save Listing"}
                 </Button>
                 <Button
-                  className="flex-1 gradient-blue text-primary-foreground gap-2 text-xs h-10 font-semibold rounded-xl"
-                  onClick={() => toast.success(`Message sent to ${selectedProduct.seller}. Check your Messages.`)}
+                  className="flex-1 gradient-blue text-primary-foreground gap-2 text-xs h-10 font-semibold rounded-xl cursor-pointer"
+                  onClick={() => handleContactSeller(selectedProduct)}
                 >
                   <MessageCircle className="h-4 w-4" /> Contact Seller
                 </Button>

@@ -353,7 +353,7 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                                 size="sm"
                                 variant="outline"
                                 onClick={() => toast.info(`Viewing ${m.name || "document"}`)}
-                                className="h-6.5 text-[10px] px-2 rounded-lg shrink-0 gap-1"
+                                className="h-7 text-[10px] px-2 rounded-lg shrink-0 gap-1"
                               >
                                 <Download className="h-3 w-3" />
                                 View
