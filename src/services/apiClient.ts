@@ -359,14 +359,28 @@ export const adsApiService = {
     title: string;
     description: string;
     budget: number;
+    ad_type?: string;
+    placement?: string;
     media_url?: string;
     target_url?: string;
   }) {
     return api.post<{ message: string; ad: any }>("/ads", data);
   },
 
+  async updateAdStatus(id: number | string, status: "active" | "paused" | "ended") {
+    return api.put<{ message: string; ad: any; status: string }>(`/ads/${id}/status`, { status });
+  },
+
+  async deleteAd(id: number | string) {
+    return api.delete(`/ads/${id}`);
+  },
+
   async trackClick(id: number | string) {
     return api.post(`/ads/${id}/click`);
+  },
+
+  async trackImpression(id: number | string) {
+    return api.post(`/ads/${id}/impression`);
   },
 };
 
