@@ -15,66 +15,24 @@ import VoiceRecorder from "@/components/chat/VoiceRecorder";
 import LocationPicker from "@/components/chat/LocationPicker";
 import MediaPreview from "@/components/chat/MediaPreview";
 
-// Mock data
-const mockNeedThreads = [
-  {
-    id: "n1",
-    type: "need" as const,
-    title: "Looking for a web developer",
-    status: "active",
-    expiresAt: "2026-04-15",
-    unread: 3,
-    guests: [
-      { id: "g1", name: "Sarah Chen", avatar: "", lastMessage: "I can help with React projects", time: "2m ago", unread: 2 },
-      { id: "g2", name: "Mike Johnson", avatar: "", lastMessage: "What's your budget range?", time: "1h ago", unread: 1 },
-      { id: "g3", name: "Emma Davis", avatar: "", lastMessage: "Sent you my portfolio", time: "3h ago", unread: 0 },
-    ],
-  },
-  {
-    id: "n2",
-    type: "need" as const,
-    title: "Need office furniture ASAP",
-    status: "active",
-    expiresAt: "2026-04-05",
-    unread: 1,
-    guests: [
-      { id: "g4", name: "Alex Turner", avatar: "", lastMessage: "We have standing desks in stock", time: "30m ago", unread: 1 },
-    ],
-  },
-  {
-    id: "n3",
-    type: "need" as const,
-    title: "Graphic designer needed",
-    status: "expired",
-    expiresAt: "2026-03-20",
-    unread: 0,
-    guests: [],
-  },
-];
+interface ThreadGuest {
+  id: string;
+  name: string;
+  avatar: string;
+  lastMessage: string;
+  time: string;
+  unread: number;
+}
 
-const mockCommodityThreads = [
-  {
-    id: "c1",
-    type: "commodity" as const,
-    title: "Premium Wireless Headphones",
-    status: "active",
-    unread: 2,
-    guests: [
-      { id: "g5", name: "Lisa Park", avatar: "", lastMessage: "Is this still available?", time: "15m ago", unread: 1 },
-      { id: "g6", name: "John Doe", avatar: "", lastMessage: "Can you do bulk pricing?", time: "2h ago", unread: 1 },
-    ],
-  },
-  {
-    id: "c2",
-    type: "commodity" as const,
-    title: "Ergonomic Office Chair",
-    status: "draft",
-    unread: 0,
-    guests: [
-      { id: "g7", name: "Tom Wilson", avatar: "", lastMessage: "Draft - hidden", time: "1d ago", unread: 0 },
-    ],
-  },
-];
+interface MessageThread {
+  id: string;
+  type: "need" | "commodity";
+  title: string;
+  status: "active" | "expired" | "draft";
+  expiresAt?: string;
+  unread: number;
+  guests: ThreadGuest[];
+}
 
 type MessageItem = {
   id: string;
@@ -90,59 +48,73 @@ type MessageItem = {
   lng?: number;
 };
 
-const mockConversations: Record<string, MessageItem[]> = {
-  g1: [
-    { id: "m1", sender: "Sarah Chen", text: "Hi! I saw your need for a web developer.", time: "10:00 AM", isMine: false },
-    { id: "m2", sender: "You", text: "Yes! We need someone with React experience.", time: "10:05 AM", isMine: true },
-    { id: "m3", sender: "Sarah Chen", text: "I can help with React projects. I have 5 years of experience.", time: "10:08 AM", isMine: false },
-    { id: "m4", sender: "You", text: "@Mike Johnson can you also take a look at this?", time: "10:12 AM", isMine: true, mention: "Mike Johnson" },
-    { id: "m5", sender: "Sarah Chen", text: "Here's a link to my portfolio. Let me know if you'd like to discuss further!", time: "10:15 AM", isMine: false },
-  ],
-  g2: [
-    { id: "m6", sender: "Mike Johnson", text: "Hello, I'm interested in the developer role.", time: "9:00 AM", isMine: false },
-    { id: "m7", sender: "You", text: "Great! What's your hourly rate?", time: "9:15 AM", isMine: true },
-    { id: "m8", sender: "Mike Johnson", text: "What's your budget range?", time: "9:30 AM", isMine: false },
-  ],
-  g5: [
-    { id: "m9", sender: "Lisa Park", text: "Is this still available?", time: "11:00 AM", isMine: false },
-  ],
-  g6: [
-    { id: "m10", sender: "John Doe", text: "Hi, I'm interested in bulk orders.", time: "8:00 AM", isMine: false },
-    { id: "m11", sender: "You", text: "Sure, how many units?", time: "8:30 AM", isMine: true },
-    { id: "m12", sender: "John Doe", text: "Can you do bulk pricing?", time: "9:00 AM", isMine: false },
-  ],
-};
-
 type View = "list" | "guests" | "conversation";
 
 const Messages = () => {
   const [activeTab, setActiveTab] = useState("needs");
   const [view, setView] = useState<View>("list");
-  const [selectedThread, setSelectedThread] = useState<typeof mockNeedThreads[0] | typeof mockCommodityThreads[0] | null>(null);
+  const [needThreads, setNeedThreads] = useState<MessageThread[]>([]);
+  const [commodityThreads, setCommodityThreads] = useState<MessageThread[]>([]);
+  const [selectedThread, setSelectedThread] = useState<MessageThread | null>(null);
   const [selectedGuest, setSelectedGuest] = useState<{ id: string; name: string } | null>(null);
   const [newMessage, setNewMessage] = useState("");
   const [mentioning, setMentioning] = useState(false);
   const [attachedFile, setAttachedFile] = useState<{ file: File; type: "image" | "video" } | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
   const [conversations, setConversations] =
-    useState<Record<string, MessageItem[]>>(mockConversations);
+    useState<Record<string, MessageItem[]>>({});
 
   useEffect(() => {
     messagesApiService
       .getConversations()
       .then((remoteConvs) => {
-        if (Array.isArray(remoteConvs) && remoteConvs.length > 0) {
-          remoteConvs.forEach((rc: any) => {
-            if (rc.last_message && selectedGuest) {
-              setConversations((prev) => prev);
-            }
-          });
+        if (Array.isArray(remoteConvs)) {
+          const loadedThreads: MessageThread[] = remoteConvs.map((rc: any) => ({
+            id: String(rc.id),
+            type: "need",
+            title: rc.title || `Conversation #${rc.id}`,
+            status: "active",
+            unread: rc.unread ? 1 : 0,
+            guests: [
+              {
+                id: String(rc.otherUser?.id || rc.id),
+                name: rc.otherUser?.name || rc.title || "User",
+                avatar: rc.avatar || "",
+                lastMessage: rc.lastMessage || "No messages yet",
+                time: rc.lastMessageTime || "Recently",
+                unread: rc.unread ? 1 : 0,
+              },
+            ],
+          }));
+          setNeedThreads(loadedThreads);
         }
       })
       .catch(() => {});
-  }, [selectedGuest]);
+  }, []);
 
-  const handleThreadClick = (thread: typeof mockNeedThreads[0] | typeof mockCommodityThreads[0]) => {
+  useEffect(() => {
+    if (selectedThread) {
+      messagesApiService
+        .getConversation(selectedThread.id)
+        .then((res: any) => {
+          if (Array.isArray(res?.messages)) {
+            const msgs: MessageItem[] = res.messages.map((m: any) => ({
+              id: String(m.id),
+              sender: m.isMine ? "You" : (m.sender?.name || res.otherUser?.name || "User"),
+              text: m.text || "",
+              time: m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Just now",
+              isMine: !!m.isMine,
+              mediaUrl: m.media_url,
+            }));
+            const guestId = selectedGuest?.id || selectedThread.guests[0]?.id || selectedThread.id;
+            setConversations((prev) => ({ ...prev, [guestId]: msgs }));
+          }
+        })
+        .catch(() => {});
+    }
+  }, [selectedThread, selectedGuest]);
+
+  const handleThreadClick = (thread: MessageThread) => {
     if (thread.status === "expired") return;
     setSelectedThread(thread);
     if (thread.guests.length === 1) {
@@ -189,7 +161,7 @@ const Messages = () => {
         ...prev,
         [selectedGuest.id]: [...(prev[selectedGuest.id] || []), item],
       }));
-      messagesApiService.sendMessage(1, msgText).catch(() => {});
+      if (selectedThread) { messagesApiService.sendMessage(selectedThread.id, msgText).catch(() => {}); }
       toast.success("Message sent!");
     }
     setNewMessage("");
@@ -219,7 +191,7 @@ const Messages = () => {
   };
 
   const isDraft = selectedThread?.status === "draft";
-  const threads = activeTab === "needs" ? mockNeedThreads : mockCommodityThreads;
+  const threads = activeTab === "needs" ? needThreads : commodityThreads;
   const messages = selectedGuest ? conversations[selectedGuest.id] || [] : [];
 
   // Conversation view — full screen, hide bottom nav

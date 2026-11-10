@@ -23,37 +23,16 @@ interface BookmarkItem {
   price?: string;
 }
 
-const mockBookmarks: BookmarkItem[] = [
-  { id: "1", type: "need", title: "Looking for a web developer", description: "Need an experienced React developer for a 3-month project. Must have TypeScript experience.", author: "Sarah Chen", location: "Lagos, Nigeria", savedAt: "2d ago", expiresAt: "Apr 15, 2026" },
-  { id: "2", type: "need", title: "Bulk office supplies needed", description: "Desks, chairs, monitors for 25 employees. Budget: ₦15M–₦20M.", author: "Alex Turner", location: "Abuja, Nigeria", savedAt: "3d ago", expiresAt: "Apr 30, 2026" },
-  { id: "3", type: "commodity", title: "Premium Wireless Headphones", description: "Noise-cancelling, 30hr battery, Bluetooth 5.3. Limited stock available.", author: "Lisa Park", location: "Lagos, Nigeria", savedAt: "1w ago", price: "₦95,000" },
-  { id: "4", type: "need", title: "Graphic designer for branding", description: "Complete brand identity package including logo, colors, and guidelines.", author: "Mike Johnson", location: "Port Harcourt", savedAt: "1w ago", expiresAt: "Mar 20, 2026", expired: true },
-  { id: "5", type: "commodity", title: "Ergonomic Office Chair", description: "Lumbar support, adjustable height, mesh back. 2-year warranty included.", author: "Tom Wilson", location: "Lagos, Nigeria", savedAt: "2w ago", price: "₦280,000" },
-  { id: "6", type: "commodity", title: '4K Ultra HD Monitor 27"', description: "IPS panel, 144Hz, USB-C hub, height adjustable stand.", author: "Grace Obi", location: "Abuja, Nigeria", savedAt: "2w ago", price: "₦360,000" },
-  { id: "7", type: "need", title: "Catering for corporate event", description: "Need professional catering for 200 guests. Nigerian and continental menu. Date: May 15.", author: "Amina Yusuf", location: "Abuja, Nigeria", savedAt: "3d ago", expiresAt: "May 10, 2026" },
-  { id: "8", type: "commodity", title: "MacBook Pro M3 14-inch", description: '14" Liquid Retina XDR, 18GB RAM, 512GB SSD. Sealed box with warranty.', author: "TechHub NG", location: "Lagos, Nigeria", savedAt: "4d ago", price: "₦1,450,000" },
-  { id: "9", type: "need", title: "Plumber for bathroom renovation", description: "Full bathroom remodel. New pipes, fixtures, and tiling. 3-bedroom apartment.", author: "David Eze", location: "Enugu, Nigeria", savedAt: "5d ago", expiresAt: "Apr 25, 2026" },
-  { id: "10", type: "commodity", title: "Standing Desk – Electric", description: "Dual motor, memory presets, cable management tray. Supports up to 120kg.", author: "Furniture Plus", location: "Ibadan, Nigeria", savedAt: "1w ago", price: "₦185,000" },
-];
-
 const getInitialBookmarks = (): BookmarkItem[] => {
   try {
     const raw = localStorage.getItem("kiloneed_bookmarks");
     if (raw) {
-      const parsed = JSON.parse(raw);
-      // Combine with mock bookmarks, deduplicating by id
-      const combined = [...parsed];
-      mockBookmarks.forEach((mb) => {
-        if (!combined.some((b) => String(b.id) === String(mb.id))) {
-          combined.push(mb);
-        }
-      });
-      return combined;
+      return JSON.parse(raw);
     }
   } catch {
     // fallback
   }
-  return mockBookmarks;
+  return [];
 };
 
 const Bookmarks = () => {
@@ -65,11 +44,8 @@ const Bookmarks = () => {
     needsApiService
       .getBookmarks()
       .then((remoteBookmarks) => {
-        if (Array.isArray(remoteBookmarks) && remoteBookmarks.length > 0) {
-          setBookmarks((prev) => {
-            const remoteIds = new Set(remoteBookmarks.map((rb: any) => String(rb.id)));
-            return [...remoteBookmarks, ...prev.filter((p) => !remoteIds.has(String(p.id)))];
-          });
+        if (Array.isArray(remoteBookmarks)) {
+          setBookmarks(remoteBookmarks);
         }
       })
       .catch(() => {});

@@ -54,136 +54,6 @@ interface Connection {
   connectedSince: string;
 }
 
-const mockReceived: ConnectionRequest[] = [
-  {
-    id: 1,
-    name: "Adaeze Okafor",
-    avatar: "AO",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 12,
-  },
-  {
-    id: 2,
-    name: "Chinedu Eze",
-    avatar: "CE",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 5,
-  },
-  {
-    id: 3,
-    name: "Fatima Bello",
-    avatar: "FB",
-    avatarUrl: "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 8,
-  },
-];
-
-const mockSent: ConnectionRequest[] = [
-  {
-    id: 4,
-    name: "Yusuf Abdullahi",
-    avatar: "YA",
-    avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 3,
-    requestAge: "2 days ago",
-  },
-  {
-    id: 5,
-    name: "Grace Amadi",
-    avatar: "GA",
-    avatarUrl: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 7,
-    requestAge: "5 days ago",
-  },
-];
-
-const mockSuggestions: ConnectionSuggestion[] = [
-  {
-    id: 6,
-    name: "Emeka Nwosu",
-    avatar: "EN",
-    avatarUrl: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 15,
-    location: "Lagos",
-    category: "Electronics",
-  },
-  {
-    id: 7,
-    name: "Halima Sani",
-    avatar: "HS",
-    avatarUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 9,
-    location: "Abuja",
-    category: "Fashion",
-  },
-  {
-    id: 8,
-    name: "Tunde Bakare",
-    avatar: "TB",
-    avatarUrl: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 4,
-    location: "Lagos",
-    category: "Electronics",
-  },
-  {
-    id: 9,
-    name: "Ngozi Ibe",
-    avatar: "NI",
-    avatarUrl: "https://images.unsplash.com/photo-1567532939604-b6b5b0db2604?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 11,
-    location: "Port Harcourt",
-    category: "Food",
-  },
-  {
-    id: 10,
-    name: "Segun Alade",
-    avatar: "SA",
-    avatarUrl: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 6,
-    location: "Lagos",
-    category: "Auto Parts",
-  },
-  {
-    id: 11,
-    name: "Amina Yusuf",
-    avatar: "AY",
-    avatarUrl: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 2,
-    location: "Kano",
-    category: "Textiles",
-  },
-];
-
-const mockConnections: Connection[] = [
-  {
-    id: 12,
-    name: "Bola Tinubu Jr",
-    avatar: "BT",
-    avatarUrl: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 20,
-    location: "Lagos",
-    connectedSince: "Jan 2025",
-  },
-  {
-    id: 13,
-    name: "Kemi Adeosun",
-    avatar: "KA",
-    avatarUrl: "https://images.unsplash.com/photo-1548142813-c348350df52b?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 14,
-    location: "Abuja",
-    connectedSince: "Mar 2025",
-  },
-  {
-    id: 14,
-    name: "David Okonkwo",
-    avatar: "DO",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-    mutualConnections: 8,
-    location: "Enugu",
-    connectedSince: "Feb 2025",
-  },
-];
-
 type TabType = "my" | "received" | "suggestions" | "sent";
 
 const cardVariant = {
@@ -196,10 +66,10 @@ export default function Connections() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<TabType>("my");
   const [searchQuery, setSearchQuery] = useState("");
-  const [received, setReceived] = useState(mockReceived);
-  const [sent, setSent] = useState(mockSent);
-  const [suggestions, setSuggestions] = useState(mockSuggestions);
-  const [connections, setConnections] = useState(mockConnections);
+  const [received, setReceived] = useState<ConnectionRequest[]>([]);
+  const [sent, setSent] = useState<ConnectionRequest[]>([]);
+  const [suggestions, setSuggestions] = useState<ConnectionSuggestion[]>([]);
+  const [connections, setConnections] = useState<Connection[]>([]);
 
   useEffect(() => {
     connectionsApiService
@@ -215,10 +85,23 @@ export default function Connections() {
             location: u.location || "Lagos",
             connectedSince: "Verified Partner",
           }));
-          setConnections((prev) => {
-            const ids = new Set(mapped.map((m) => m.id));
-            return [...mapped, ...prev.filter((p) => !ids.has(p.id))];
-          });
+          setConnections(mapped);
+        }
+      })
+      .catch(() => {});
+
+        connectionsApiService
+      .getPending()
+      .then((remotePending) => {
+        if (Array.isArray(remotePending)) {
+          const mapped = remotePending.map((u: any) => ({
+            id: u.id,
+            name: u.name,
+            avatar: (u.name || "KN").slice(0, 2).toUpperCase(),
+            avatarUrl: u.avatar,
+            mutualConnections: 0,
+          }));
+          setReceived(mapped);
         }
       })
       .catch(() => {});
@@ -236,10 +119,7 @@ export default function Connections() {
             location: u.location || "Lagos",
             category: u.industry || "Electronics",
           }));
-          setSuggestions((prev) => {
-            const ids = new Set(mapped.map((m) => m.id));
-            return [...mapped, ...prev.filter((p) => !ids.has(p.id))];
-          });
+          setSuggestions(mapped);
         }
       })
       .catch(() => {});
