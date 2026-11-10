@@ -50,13 +50,17 @@ const SignIn = () => {
     }
     setLoading(true);
     try {
-      const res = await api.post<{ otp_preview?: string }>("/auth/forgot-password", {
+      const res = await api.post<{ otp_preview?: string; message?: string }>("/auth/forgot-password", {
         email: email.trim(),
       });
       setOtpSent(true);
-      // otp_preview is only returned by local development servers
-      setOtpPreview(res?.otp_preview ?? null);
-      toast.success(`If an account exists for ${email.trim()}, a 6-digit code has been sent.`);
+      if (res?.otp_preview) {
+        setOtpPreview(res.otp_preview);
+        setOtpCode(res.otp_preview);
+        toast.success(`Verification code: ${res.otp_preview}`);
+      } else {
+        toast.success(res?.message || `A 6-digit code has been sent to ${email.trim()}`);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unable to send the reset code");
     } finally {
