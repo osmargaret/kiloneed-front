@@ -222,17 +222,17 @@ export default function Connections() {
         
         {/* Search Bar */}
         <div className="relative">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             placeholder="Search connections by name or city..."
-            className="pl-10 h-10 rounded-xl bg-card border-border/70"
+            className="pl-8.5 h-8 text-xs rounded-lg bg-card border-border/70"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
-        {/* ─── Modern 4-Tab Control Bar ─── */}
-        <div className="flex items-center gap-1 p-0.5 bg-muted/60 dark:bg-card/70 rounded-xl border border-border/60 backdrop-blur-sm overflow-x-auto scrollbar-none">
+        {/* ─── Compact 4-Tab Control Bar ─── */}
+        <div className="flex items-center gap-0.5 p-0.5 bg-muted/60 dark:bg-card/70 rounded-lg border border-border/60 backdrop-blur-sm overflow-x-auto scrollbar-none">
           {tabItems.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -240,18 +240,18 @@ export default function Connections() {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex-1 min-w-max py-1.5 px-2.5 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 transition-all select-none whitespace-nowrap shrink-0",
+                  "flex-1 min-w-max py-1 px-2 rounded-md text-[10px] font-medium flex items-center justify-center gap-1 transition-all select-none whitespace-nowrap shrink-0",
                   isActive
-                    ? "bg-primary text-primary-foreground shadow-sm"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
                 )}
               >
-                <tab.icon className="w-3 h-3 shrink-0" />
-                <span className="whitespace-nowrap font-medium text-[11px]">{tab.label}</span>
+                <tab.icon className="w-2.5 h-2.5 shrink-0" />
+                <span className="whitespace-nowrap font-medium text-[10px]">{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
                   <span
                     className={cn(
-                      "px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 leading-none",
+                      "px-1 py-0.2 rounded-full text-[9px] font-bold shrink-0 leading-none",
                       isActive
                         ? "bg-white text-primary dark:bg-black dark:text-primary-foreground"
                         : tab.badgeVariant === "destructive"
@@ -268,15 +268,15 @@ export default function Connections() {
         </div>
 
         {/* ─── Tab Content ─── */}
-        <div className="pt-1">
+        <div className="pt-0.5">
           {/* 1. My List / Connections */}
           {activeTab === "my" && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {filteredConnections.length === 0 ? (
-                <div className="text-center py-12 px-4 rounded-2xl bg-card border border-border/50">
-                  <Users className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
-                  <p className="text-sm font-medium text-foreground">No connections found</p>
-                  <p className="text-xs text-muted-foreground mt-1">
+                <div className="text-center py-10 px-4 rounded-xl bg-card border border-border/50">
+                  <Users className="w-8 h-8 mx-auto text-muted-foreground/40 mb-1.5" />
+                  <p className="text-xs font-semibold text-foreground">No connections found</p>
+                  <p className="text-[11px] text-muted-foreground mt-0.5">
                     Connect with merchants and peers in your area to grow your trade network.
                   </p>
                 </div>
@@ -284,26 +284,26 @@ export default function Connections() {
                 filteredConnections.map((c, i) => (
                   <motion.div key={c.id} custom={i} variants={cardVariant} initial="hidden" animate="visible">
                     <Card className="hover:border-primary/40 transition-colors shadow-xs">
-                      <CardContent className="flex items-center gap-3 p-3">
+                      <CardContent className="flex items-center gap-2.5 p-2.5">
                         <Avatar
-                          className="h-11 w-11 cursor-pointer shrink-0 ring-1 ring-border shadow-xs"
+                          className="h-8 w-8 sm:h-9 sm:w-9 cursor-pointer shrink-0 ring-1 ring-border shadow-xs"
                           onClick={() => goToProfile(c.id)}
                         >
                           <AvatarImage src={c.avatarUrl} alt={c.name} className="object-cover" />
-                          <AvatarFallback className="bg-primary/10 text-primary font-semibold text-xs">
+                          <AvatarFallback className="bg-primary/10 text-primary font-semibold text-[10px]">
                             {c.avatar}
                           </AvatarFallback>
                         </Avatar>
                         <div className="flex-1 min-w-0">
                           <p
-                            className="font-semibold text-foreground text-sm cursor-pointer hover:underline truncate"
+                            className="font-semibold text-foreground text-xs sm:text-sm cursor-pointer hover:underline truncate"
                             onClick={() => goToProfile(c.id)}
                           >
                             {c.name}
                           </p>
-                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5 truncate">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3 shrink-0" />
+                          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5 truncate">
+                            <span className="flex items-center gap-0.5">
+                              <MapPin className="h-2.5 w-2.5 shrink-0" />
                               {c.location}
                             </span>
                             <span>•</span>
@@ -313,7 +313,7 @@ export default function Connections() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 text-xs px-3 rounded-xl border-border shrink-0 hover:bg-muted font-medium"
+                          className="h-6.5 text-[10px] px-2.5 rounded-lg border-border shrink-0 hover:bg-muted font-medium"
                           onClick={() => goToProfile(c.id)}
                         >
                           View
@@ -328,13 +328,13 @@ export default function Connections() {
 
           {/* 2. Received Requests */}
           {activeTab === "received" && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <AnimatePresence>
                 {received.length === 0 ? (
-                  <div className="text-center py-12 px-4 rounded-2xl bg-card border border-border/50">
-                    <UserCheck className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
-                    <p className="text-sm font-medium text-foreground">No pending requests</p>
-                    <p className="text-xs text-muted-foreground mt-1">
+                  <div className="text-center py-10 px-4 rounded-xl bg-card border border-border/50">
+                    <UserCheck className="w-8 h-8 mx-auto text-muted-foreground/40 mb-1.5" />
+                    <p className="text-xs font-semibold text-foreground">No pending requests</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
                       When other merchants want to link with you, requests will appear here.
                     </p>
                   </div>
@@ -342,113 +342,42 @@ export default function Connections() {
                   received.map((r, i) => (
                     <motion.div key={r.id} custom={i} variants={cardVariant} initial="hidden" animate="visible" exit="exit">
                       <Card className="hover:border-primary/40 transition-colors shadow-xs">
-                        <CardContent className="flex items-center gap-3 p-3">
+                        <CardContent className="flex items-center gap-2.5 p-2.5">
                           <Avatar
-                            className="h-11 w-11 cursor-pointer shrink-0 ring-1 ring-border shadow-xs"
+                            className="h-8 w-8 sm:h-9 sm:w-9 cursor-pointer shrink-0 ring-1 ring-border shadow-xs"
                             onClick={() => goToProfile(r.id)}
                           >
                             <AvatarImage src={r.avatarUrl} alt={r.name} className="object-cover" />
-                            <AvatarFallback className="bg-primary/10 text-primary font-semibold text-xs">
+                            <AvatarFallback className="bg-primary/10 text-primary font-semibold text-[10px]">
                               {r.avatar}
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">
                             <p
-                              className="font-semibold text-foreground text-sm cursor-pointer hover:underline truncate"
+                              className="font-semibold text-foreground text-xs sm:text-sm cursor-pointer hover:underline truncate"
                               onClick={() => goToProfile(r.id)}
                             >
                               {r.name}
                             </p>
-                            <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
-                              <Users className="h-3 w-3 shrink-0" />
+                            <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                              <Users className="h-2.5 w-2.5 shrink-0" />
                               {r.mutualConnections} mutual connections
                             </p>
                           </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
+                          <div className="flex items-center gap-1 shrink-0">
                             <Button
                               size="sm"
-                              className="h-8 px-3 text-xs rounded-xl gradient-blue text-primary-foreground font-medium shadow-xs"
+                              className="h-6.5 px-2.5 text-[10px] rounded-lg gradient-blue text-primary-foreground font-medium shadow-xs"
                               onClick={() => accept(r.id)}
                             >
-                              <Check className="h-3.5 w-3.5 mr-1" />
+                              <Check className="h-3 w-3 mr-0.5" />
                               Accept
                             </Button>
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-8 w-8 p-0 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                              className="h-6.5 w-6.5 p-0 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                               onClick={() => decline(r.id)}
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
-                  ))
-                )}
-              </AnimatePresence>
-            </div>
-          )}
-
-          {/* 3. Suggestions */}
-          {activeTab === "suggestions" && (
-            <div className="grid gap-2.5 grid-cols-2">
-              <AnimatePresence>
-                {suggestions.length === 0 ? (
-                  <div className="col-span-2 text-center py-12 px-4 rounded-2xl bg-card border border-border/50">
-                    <Sparkles className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
-                    <p className="text-sm font-medium text-foreground">All caught up!</p>
-                    <p className="text-xs text-muted-foreground mt-1">Check back later for new peer recommendations.</p>
-                  </div>
-                ) : (
-                  suggestions.map((s, i) => (
-                    <motion.div key={s.id} custom={i} variants={cardVariant} initial="hidden" animate="visible" exit="exit">
-                      <Card className="hover:border-primary/40 transition-colors shadow-xs h-full">
-                        <CardContent className="flex flex-col items-center text-center p-3 sm:p-4 h-full justify-between gap-2.5">
-                          <Avatar
-                            className="h-14 w-14 cursor-pointer ring-2 ring-primary/20 shadow-xs"
-                            onClick={() => goToProfile(s.id)}
-                          >
-                            <AvatarImage src={s.avatarUrl} alt={s.name} className="object-cover" />
-                            <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
-                              {s.avatar}
-                            </AvatarFallback>
-                          </Avatar>
-
-                          <div className="min-w-0 w-full space-y-0.5">
-                            <p
-                              className="font-semibold text-foreground text-xs sm:text-sm cursor-pointer hover:underline truncate"
-                              onClick={() => goToProfile(s.id)}
-                            >
-                              {s.name}
-                            </p>
-                            <p className="text-[10px] text-muted-foreground flex items-center justify-center gap-1">
-                              <MapPin className="h-3 w-3 shrink-0" />
-                              {s.location}
-                            </p>
-                            <p className="text-[10px] text-muted-foreground">
-                              {s.mutualConnections} mutual
-                            </p>
-                            <Badge variant="secondary" className="mt-1 text-[9px] px-1.5 py-0">
-                              {s.category}
-                            </Badge>
-                          </div>
-
-                          <div className="flex gap-1.5 w-full pt-1">
-                            <Button
-                              size="sm"
-                              className="flex-1 h-7 text-xs rounded-xl gradient-blue text-primary-foreground font-medium"
-                              onClick={() => connect(s.id)}
-                            >
-                              <UserPlus className="h-3 w-3 mr-1" />
-                              Connect
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 w-7 p-0 rounded-xl text-muted-foreground hover:bg-muted"
-                              onClick={() => removeSuggestion(s.id)}
                             >
                               <X className="h-3 w-3" />
                             </Button>
@@ -462,15 +391,86 @@ export default function Connections() {
             </div>
           )}
 
+          {/* 3. Suggestions */}
+          {activeTab === "suggestions" && (
+            <div className="grid gap-2 grid-cols-2">
+              <AnimatePresence>
+                {suggestions.length === 0 ? (
+                  <div className="col-span-2 text-center py-10 px-4 rounded-xl bg-card border border-border/50">
+                    <Sparkles className="w-8 h-8 mx-auto text-muted-foreground/40 mb-1.5" />
+                    <p className="text-xs font-semibold text-foreground">All caught up!</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">Check back later for new peer recommendations.</p>
+                  </div>
+                ) : (
+                  suggestions.map((s, i) => (
+                    <motion.div key={s.id} custom={i} variants={cardVariant} initial="hidden" animate="visible" exit="exit">
+                      <Card className="hover:border-primary/40 transition-colors shadow-xs h-full">
+                        <CardContent className="flex flex-col items-center text-center p-2.5 sm:p-3 h-full justify-between gap-2">
+                          <Avatar
+                            className="h-9 w-9 sm:h-10 sm:w-10 cursor-pointer ring-1 ring-primary/20 shadow-xs"
+                            onClick={() => goToProfile(s.id)}
+                          >
+                            <AvatarImage src={s.avatarUrl} alt={s.name} className="object-cover" />
+                            <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
+                              {s.avatar}
+                            </AvatarFallback>
+                          </Avatar>
+
+                          <div className="min-w-0 w-full space-y-0.5">
+                            <p
+                              className="font-semibold text-foreground text-xs cursor-pointer hover:underline truncate"
+                              onClick={() => goToProfile(s.id)}
+                            >
+                              {s.name}
+                            </p>
+                            <p className="text-[9px] text-muted-foreground flex items-center justify-center gap-0.5">
+                              <MapPin className="h-2.5 w-2.5 shrink-0" />
+                              {s.location}
+                            </p>
+                            <p className="text-[9px] text-muted-foreground">
+                              {s.mutualConnections} mutual
+                            </p>
+                            <Badge variant="secondary" className="mt-0.5 text-[8px] px-1 py-0">
+                              {s.category}
+                            </Badge>
+                          </div>
+
+                          <div className="flex gap-1 w-full pt-0.5">
+                            <Button
+                              size="sm"
+                              className="flex-1 h-6 text-[10px] rounded-lg gradient-blue text-primary-foreground font-medium"
+                              onClick={() => connect(s.id)}
+                            >
+                              <UserPlus className="h-2.5 w-2.5 mr-0.5" />
+                              Connect
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 w-6 p-0 rounded-lg text-muted-foreground hover:bg-muted"
+                              onClick={() => removeSuggestion(s.id)}
+                            >
+                              <X className="h-2.5 w-2.5" />
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  ))
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
           {/* 4. Sent Requests */}
           {activeTab === "sent" && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <AnimatePresence>
                 {sent.length === 0 ? (
-                  <div className="text-center py-12 px-4 rounded-2xl bg-card border border-border/50">
-                    <Send className="w-10 h-10 mx-auto text-muted-foreground/40 mb-2" />
-                    <p className="text-sm font-medium text-foreground">No outgoing requests</p>
-                    <p className="text-xs text-muted-foreground mt-1">
+                  <div className="text-center py-10 px-4 rounded-xl bg-card border border-border/50">
+                    <Send className="w-8 h-8 mx-auto text-muted-foreground/40 mb-1.5" />
+                    <p className="text-xs font-semibold text-foreground">No outgoing requests</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
                       Invitations you send to peers will appear here until they accept.
                     </p>
                   </div>
@@ -478,28 +478,28 @@ export default function Connections() {
                   sent.map((s, i) => (
                     <motion.div key={s.id} custom={i} variants={cardVariant} initial="hidden" animate="visible" exit="exit">
                       <Card className="hover:border-primary/40 transition-colors shadow-xs">
-                        <CardContent className="flex items-center gap-3 p-3">
+                        <CardContent className="flex items-center gap-2.5 p-2.5">
                           <Avatar
-                            className="h-11 w-11 cursor-pointer shrink-0 ring-1 ring-border shadow-xs"
+                            className="h-8 w-8 sm:h-9 sm:w-9 cursor-pointer shrink-0 ring-1 ring-border shadow-xs"
                             onClick={() => goToProfile(s.id)}
                           >
                             <AvatarImage src={s.avatarUrl} alt={s.name} className="object-cover" />
-                            <AvatarFallback className="bg-primary/10 text-primary font-semibold text-xs">
+                            <AvatarFallback className="bg-primary/10 text-primary font-semibold text-[10px]">
                               {s.avatar}
                             </AvatarFallback>
                           </Avatar>
                           <div className="flex-1 min-w-0">
                             <p
-                              className="font-semibold text-foreground text-sm cursor-pointer hover:underline truncate"
+                              className="font-semibold text-foreground text-xs sm:text-sm cursor-pointer hover:underline truncate"
                               onClick={() => goToProfile(s.id)}
                             >
                               {s.name}
                             </p>
-                            <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
+                            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5">
                               <span>{s.mutualConnections} mutual</span>
                               <span>•</span>
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-3 w-3 shrink-0" />
+                              <span className="flex items-center gap-0.5">
+                                <Clock className="h-2.5 w-2.5 shrink-0" />
                                 {s.requestAge}
                               </span>
                             </div>
@@ -507,10 +507,10 @@ export default function Connections() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-8 text-xs px-2.5 rounded-xl text-destructive hover:bg-destructive/10 shrink-0 font-medium"
+                            className="h-6.5 text-[10px] px-2 rounded-lg text-destructive hover:bg-destructive/10 shrink-0 font-medium"
                             onClick={() => cancelSent(s.id)}
                           >
-                            <UserX className="h-3.5 w-3.5 sm:mr-1" />
+                            <UserX className="h-3 w-3 sm:mr-0.5" />
                             <span className="hidden sm:inline">Cancel</span>
                           </Button>
                         </CardContent>
