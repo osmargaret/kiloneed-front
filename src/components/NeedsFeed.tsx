@@ -74,7 +74,7 @@ const NeedCard = ({ need }: { need: Need }) => {
             <div className="flex items-center gap-3 mt-0.5 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
                 <MapPin className="h-3 w-3" />
-                {need.location} · {need.radius} radius
+                {need.location}
               </span>
               <span className="flex items-center gap-1 text-primary">
                 <Clock className="h-3 w-3" />
@@ -180,7 +180,7 @@ const NeedsFeed = () => {
             avatar: (n.author || n.user?.name || "KN").slice(0, 2).toUpperCase(),
             avatarUrl: n.avatar || n.user?.avatar,
             location: n.location || "Lagos, Nigeria",
-            radius: n.radius || "50km",
+            radius: n.radius || "CSC",
             text: n.text || n.title || "",
             image: n.media?.[0]?.url || n.image,
             postedAt: n.postedAt || "Recently",

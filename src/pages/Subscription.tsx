@@ -93,7 +93,7 @@ export interface BillingReceipt {
   category: "subscription" | "boost";
   amount: number;
   date: string;
-  status: "paid" | "pending" | "failed";
+  status: "paid" | "successful" | "pending" | "failed";
   paymentMethod: string;
   invoice: {
     items: { name: string; qty: number; price: number }[];

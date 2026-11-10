@@ -177,6 +177,11 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
       return;
     }
 
+    const userCountry = localStorage.getItem("kiloneed_country") || "Nigeria";
+    const userState = localStorage.getItem("kiloneed_state") || "Lagos";
+    const userCity = localStorage.getItem("kiloneed_city") || "Ikeja";
+    const userLocation = `${userCity}, ${userState}, ${userCountry}`;
+
     onPost({
       text: text.trim(),
       media: mediaFiles.map(({ type, url, name, size, alt }) => ({
@@ -189,7 +194,11 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
       categories: selectedCats.length > 0 ? selectedCats : [USER_INDUSTRY],
       privacy,
       expiresInHours: selectedExpiryHours,
-    });
+      country: userCountry,
+      state: userState,
+      city: userCity,
+      location: userLocation,
+    } as any);
 
     toast.success("Your need was published! Added to bottom of feed.");
     setText("");
@@ -208,8 +217,11 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
           className={`flex ${expanded ? "items-start" : "items-center"} gap-2.5 p-2.5 sm:p-3 cursor-pointer`}
           onClick={() => !expanded && setExpanded(true)}
         >
-          <div className="h-8 w-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px] rounded-full overflow-hidden shrink-0 ring-1 ring-border shadow-xs mt-0.5">
-            <Avatar className="h-full w-full">
+          <div
+            style={{ width: 32, height: 32, minWidth: 32, maxWidth: 32, minHeight: 32, maxHeight: 32 }}
+            className="w-8 h-8 rounded-full overflow-hidden shrink-0 ring-1 ring-border shadow-xs mt-0.5"
+          >
+            <Avatar className="h-8 w-8 w-full h-full rounded-full" style={{ width: 32, height: 32 }}>
               <AvatarImage src={userAvatar} alt={userName} className="h-full w-full object-cover" />
               <AvatarFallback className="gradient-blue text-[10px] font-bold text-primary-foreground h-full w-full flex items-center justify-center">
                 {initials}

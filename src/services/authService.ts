@@ -13,6 +13,9 @@ export interface UserProfile {
   bio?: string;
   company?: string;
   role?: string;
+  country?: string;
+  state?: string;
+  city?: string;
   kyc_status?: string;
   rating?: number;
   review_count?: number;
@@ -26,6 +29,9 @@ export const authService = {
     email: string;
     password: string;
     phone?: string;
+    country?: string;
+    state?: string;
+    city?: string;
     location?: string;
     industry?: string;
   }) {
@@ -37,6 +43,10 @@ export const authService = {
       setAuthToken(res.token);
       localStorage.setItem("kiloneed_user_name", res.user.name);
       localStorage.setItem("kiloneed_user_email", res.user.email);
+      if (res.user.country) localStorage.setItem("kiloneed_country", res.user.country);
+      if (res.user.state) localStorage.setItem("kiloneed_state", res.user.state);
+      if (res.user.city) localStorage.setItem("kiloneed_city", res.user.city);
+      if (res.user.location) localStorage.setItem("kiloneed_location", res.user.location);
       if (res.user.avatar) localStorage.setItem("kiloneed_avatar", res.user.avatar);
     }
     return res;
@@ -51,6 +61,10 @@ export const authService = {
       setAuthToken(res.token);
       localStorage.setItem("kiloneed_user_name", res.user.name);
       localStorage.setItem("kiloneed_user_email", res.user.email);
+      if (res.user.country) localStorage.setItem("kiloneed_country", res.user.country);
+      if (res.user.state) localStorage.setItem("kiloneed_state", res.user.state);
+      if (res.user.city) localStorage.setItem("kiloneed_city", res.user.city);
+      if (res.user.location) localStorage.setItem("kiloneed_location", res.user.location);
       if (res.user.avatar) localStorage.setItem("kiloneed_avatar", res.user.avatar);
     }
     return res;

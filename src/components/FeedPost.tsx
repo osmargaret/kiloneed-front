@@ -195,8 +195,7 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
                   <span className="flex items-center gap-1 truncate">
                     <MapPin className="h-3 w-3 text-muted-foreground/70 shrink-0" />
-                    <span>{post.location}</span>
-                    {post.distanceKm > 0 && <span>({post.distanceKm}km)</span>}
+                    <span>{(post.location || "").replace(/\s*\(\d+(\.\d+)?\s*km\s*away\)/gi, "").trim()}</span>
                   </span>
                   <span>·</span>
                   <span className="flex items-center gap-1 text-primary shrink-0">

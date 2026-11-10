@@ -40,7 +40,7 @@ export const needsStore = {
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
       const clean = parsed.filter(
-        (n: Need) => !MOCK_AUTHORS.includes(n.author) && !MOCK_AUTHORS.includes(n.user?.name || "")
+        (n: Need) => !MOCK_AUTHORS.includes(n.author) && !MOCK_AUTHORS.includes((n as any).user?.name || "")
       );
       if (clean.length !== parsed.length) {
         this.saveRawNeeds(clean);
@@ -60,7 +60,7 @@ export const needsStore = {
       const res = await needsApiService.getFeed({ pageSize: 100, sort: "oldest" });
       if (res && Array.isArray(res.needs)) {
         const clean = res.needs.filter(
-          (n: Need) => !MOCK_AUTHORS.includes(n.author) && !MOCK_AUTHORS.includes(n.user?.name || "")
+          (n: Need) => !MOCK_AUTHORS.includes(n.author) && !MOCK_AUTHORS.includes((n as any).user?.name || "")
         );
         this.saveRawNeeds(clean);
         return clean;
@@ -98,6 +98,9 @@ export const needsStore = {
     category?: string;
     industryCategory?: string;
     type?: string;
+    country?: string;
+    state?: string;
+    city?: string;
     maxDistanceKm?: number;
     ignoreGeofence?: boolean;
     ignoreIndustry?: boolean;
@@ -110,15 +113,33 @@ export const needsStore = {
     const currentUserName = localStorage.getItem("kiloneed_user_name") || "John Doe";
     const selectedCategory = options?.category ?? options?.industryCategory ?? "all";
     const selectedType = options?.type || "all";
-    const maxDist = options?.maxDistanceKm ?? USER_GEOFENCE_RADIUS_KM;
     const search = options?.searchQuery?.trim().toLowerCase() || "";
 
     const filtered = all.filter((need) => {
       if (blocked.includes(need.author)) return false;
       if (need.expiresAt && need.expiresAt <= currentTime) return false;
 
-      if (!options?.ignoreGeofence && maxDist < 9999) {
-        if (need.distanceKm > maxDist && need.author !== currentUserName) {
+      // CSC Location filtering (Country, State, City)
+      if (options?.country && options.country.toLowerCase() !== "all") {
+        const cMatch = (need.country || "").toLowerCase() === options.country.toLowerCase() ||
+          need.location.toLowerCase().includes(options.country.toLowerCase());
+        if (!cMatch && need.author !== currentUserName) {
+          return false;
+        }
+      }
+
+      if (options?.state && options.state.toLowerCase() !== "all") {
+        const sMatch = (need.state || "").toLowerCase() === options.state.toLowerCase() ||
+          need.location.toLowerCase().includes(options.state.toLowerCase());
+        if (!sMatch && need.author !== currentUserName) {
+          return false;
+        }
+      }
+
+      if (options?.city && options.city.toLowerCase() !== "all") {
+        const ctMatch = (need.city || "").toLowerCase() === options.city.toLowerCase() ||
+          need.location.toLowerCase().includes(options.city.toLowerCase());
+        if (!ctMatch && need.author !== currentUserName) {
           return false;
         }
       }
@@ -207,14 +228,22 @@ export const needsStore = {
     const createdAt = Date.now();
     const expiresAt = createdAt + hours * 3600 * 1000;
 
+    const userCountry = localStorage.getItem("kiloneed_country") || "Nigeria";
+    const userState = localStorage.getItem("kiloneed_state") || "Lagos";
+    const userCity = localStorage.getItem("kiloneed_city") || "Ikeja";
+    const userLocation = (needData as any).location || localStorage.getItem("kiloneed_location") || `${userCity}, ${userState}, ${userCountry}`;
+
     const newNeed: Need = {
       id: Date.now(),
       author: currentUserName,
       avatar: initials,
       avatarUrl: userAvatar || undefined,
-      location: USER_CURRENT_LOCATION,
+      location: userLocation,
+      country: (needData as any).country || userCountry,
+      state: (needData as any).state || userState,
+      city: (needData as any).city || userCity,
       distanceKm: 0,
-      radius: "Within your location",
+      radius: "CSC",
       title: needData.title || needData.text.slice(0, 50) + "...",
       text: needData.text,
       media: needData.media,
@@ -248,6 +277,9 @@ export const needsStore = {
       expires_in_hours: hours,
       media: newNeed.media,
       location: newNeed.location,
+      country: newNeed.country,
+      state: newNeed.state,
+      city: newNeed.city,
       radius: newNeed.radius,
     }).then((res) => {
       if (res && res.need && res.need.id) {

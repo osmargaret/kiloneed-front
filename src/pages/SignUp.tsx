@@ -1,8 +1,16 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Eye, EyeOff, Mail, Lock, User } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock, User, Globe, MapPin, ChevronDown } from "lucide-react";
 import { authService } from "@/services/authService";
+import {
+  COUNTRIES,
+  DEFAULT_COUNTRY,
+  DEFAULT_STATE,
+  DEFAULT_CITY,
+  getStatesForCountry,
+  getCitiesForState,
+} from "@/config/cscData";
 
 const SignUp = () => {
   const navigate = useNavigate();
@@ -10,7 +18,32 @@ const SignUp = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [country, setCountry] = useState(DEFAULT_COUNTRY);
+  const [state, setState] = useState(DEFAULT_STATE);
+  const [city, setCity] = useState(DEFAULT_CITY);
   const [loading, setLoading] = useState(false);
+
+  const availableStates = getStatesForCountry(country);
+  const availableCities = getCitiesForState(country, state);
+
+  const handleCountryChange = (newCountry: string) => {
+    setCountry(newCountry);
+    const states = getStatesForCountry(newCountry);
+    if (states.length > 0) {
+      setState(states[0].name);
+      const cities = states[0].cities;
+      setCity(cities.length > 0 ? cities[0] : "");
+    } else {
+      setState("");
+      setCity("");
+    }
+  };
+
+  const handleStateChange = (newState: string) => {
+    setState(newState);
+    const cities = getCitiesForState(country, newState);
+    setCity(cities.length > 0 ? cities[0] : "");
+  };
 
   const handleGoogleSignUp = () => {
     toast.info("Google sign-up is coming soon. Please register with your email.");
@@ -33,11 +66,21 @@ const SignUp = () => {
     setLoading(true);
 
     try {
+      const formattedLoc = [city, state, country].filter(Boolean).join(", ");
       await authService.register({
         name: enteredName,
         email: enteredEmail,
         password,
+        country,
+        state,
+        city,
+        location: formattedLoc,
       });
+      localStorage.setItem("kiloneed_country", country);
+      localStorage.setItem("kiloneed_state", state);
+      localStorage.setItem("kiloneed_city", city);
+      localStorage.setItem("kiloneed_location", formattedLoc);
+
       toast.success(`Welcome to Kiloneed, ${enteredName}!`);
       navigate("/feed");
     } catch (err) {
@@ -103,6 +146,81 @@ const SignUp = () => {
               className="auth-input"
               autoComplete="email"
             />
+          </div>
+
+          {/* Country Selector (Starting with Nigeria, globally available) */}
+          <div className="auth-input-group relative">
+            <Globe className="auth-input-icon" />
+            <select
+              value={country}
+              onChange={(e) => handleCountryChange(e.target.value)}
+              className="auth-input bg-card appearance-none pr-8 cursor-pointer text-xs sm:text-sm font-medium"
+            >
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.name} className="bg-card text-foreground">
+                  {c.flag} {c.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          </div>
+
+          {/* State & City Cascading Row */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="auth-input-group relative">
+              <MapPin className="auth-input-icon" />
+              {availableStates.length > 0 ? (
+                <>
+                  <select
+                    value={state}
+                    onChange={(e) => handleStateChange(e.target.value)}
+                    className="auth-input bg-card appearance-none pr-7 cursor-pointer text-xs"
+                  >
+                    {availableStates.map((s) => (
+                      <option key={s.name} value={s.name} className="bg-card text-foreground">
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                </>
+              ) : (
+                <input
+                  type="text"
+                  placeholder="State/Region"
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  className="auth-input text-xs"
+                />
+              )}
+            </div>
+
+            <div className="auth-input-group relative">
+              {availableCities.length > 0 ? (
+                <>
+                  <select
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="auth-input bg-card appearance-none pr-7 cursor-pointer text-xs"
+                  >
+                    {availableCities.map((ct) => (
+                      <option key={ct} value={ct} className="bg-card text-foreground">
+                        {ct}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                </>
+              ) : (
+                <input
+                  type="text"
+                  placeholder="City"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  className="auth-input text-xs"
+                />
+              )}
+            </div>
           </div>
 
           <div className="auth-input-group">

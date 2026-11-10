@@ -135,6 +135,9 @@ export const needsApiService = {
     expires_in_hours?: number;
     media?: NeedMedia[];
     location?: string;
+    country?: string;
+    state?: string;
+    city?: string;
     radius?: string;
   }) {
     return api.post<{ message: string; need: Need }>("/needs", needData);
@@ -211,6 +214,7 @@ export const productsApiService = {
   async getProducts(params?: {
     search?: string;
     category?: string;
+    country?: string;
     state?: string;
     city?: string;
     condition?: string;
@@ -224,6 +228,7 @@ export const productsApiService = {
     price: number;
     description: string;
     seller_type?: string;
+    country?: string;
     state?: string;
     city?: string;
     category?: string;

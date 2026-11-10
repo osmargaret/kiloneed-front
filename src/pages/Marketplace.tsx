@@ -18,8 +18,16 @@ import {
   ShoppingCart, X, Image as ImageIcon, Tag, Grid3X3, List, Sparkles,
   ChevronDown, Check, ShieldCheck, Clock, RotateCcw,
   Sliders, DollarSign, Eye, ArrowUpDown, UserCheck, Crown, Compass,
-  Loader2, Upload,
+  Loader2, Upload, Globe,
 } from "lucide-react";
+import {
+  COUNTRIES,
+  DEFAULT_COUNTRY,
+  DEFAULT_STATE,
+  DEFAULT_CITY,
+  getStatesForCountry,
+  getCitiesForState,
+} from "@/config/cscData";
 import {
   getActiveMarketplaceConfig,
   marketplaceCategories,
@@ -47,6 +55,7 @@ export interface Product {
   sellerVerified: boolean;
   rating: number;
   reviews: number;
+  country?: string;
   state: string;
   city: string;
   distanceKm: number;
@@ -475,7 +484,7 @@ type FilterSectionTab = "all" | "proximity" | "category" | "price" | "condition"
 
 const filterTitleInfo: Record<FilterSectionTab, { title: string; icon: any }> = {
   all: { title: "All Filters", icon: SlidersHorizontal },
-  proximity: { title: "Proximity & Radius", icon: Compass },
+  proximity: { title: "Location (Country, State, City)", icon: Globe },
   category: { title: "Category", icon: Tag },
   price: { title: "Price Range", icon: DollarSign },
   condition: { title: "Condition", icon: Eye },
@@ -496,7 +505,7 @@ export default function Marketplace() {
   const tenantConfig: TenantCountryConfig = useMemo(() => getActiveMarketplaceConfig(), []);
   const formatPrice = tenantConfig.currency.format;
 
-  // Check user subscription: Standard capped at 50km, Premium up to 200km radius
+  // Check user subscription
   const userSubscription = (localStorage.getItem("kiloneed_subscription") || "Premium").toLowerCase();
   const isPremium = userSubscription === "premium" || userSubscription === "enterprise";
 
@@ -512,10 +521,19 @@ export default function Marketplace() {
   const [loadingMore, setLoadingMore] = useState(false);
 
   // ─────────────────────────────────────────────────────────────
-  // Marketplace Filters State (Proximity & Radius based - No location)
+  // Marketplace Location Filters (Country, State, City - CSC)
   // ─────────────────────────────────────────────────────────────
-  const [selectedRadiusKm, setSelectedRadiusKm] = useState<number>(isPremium ? 200 : 50);
-  const [sortBy, setSortBy] = useState<string>("proximity");
+  const [selectedCountry, setSelectedCountry] = useState<string>("Nigeria");
+  const [selectedState, setSelectedState] = useState<string>("All");
+  const [selectedCity, setSelectedCity] = useState<string>("All");
+
+  const availableStates = selectedCountry !== "All" ? getStatesForCountry(selectedCountry) : [];
+  const availableCities =
+    selectedCountry !== "All" && selectedState !== "All"
+      ? getCitiesForState(selectedCountry, selectedState)
+      : [];
+
+  const [sortBy, setSortBy] = useState<string>("newest");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("All");
   const [minPrice, setMinPrice] = useState<string>("");
@@ -528,20 +546,6 @@ export default function Marketplace() {
   const [selectedSellerType, setSelectedSellerType] = useState<string>("All");
   const [sellerVerification, setSellerVerification] = useState<SellerVerificationFilter>("All Sellers");
   const [datePosted, setDatePosted] = useState<DatePostedFilter>("All Time");
-
-  const handleRadiusSelect = (radius: number) => {
-    if (radius > 50 && !isPremium) {
-      toast.error("Searching up to 200 km is a Premium feature. Upgrade to unlock!", {
-        action: {
-          label: "Upgrade",
-          onClick: () => window.location.href = "/subscription",
-        },
-      });
-      return;
-    }
-    setSelectedRadiusKm(radius);
-    toast.success(radius === 9999 ? "Showing listings at any distance" : `Proximity radius set to ${radius} km`);
-  };
 
   const activeCategoryData = useMemo(() => {
     return marketplaceCategories.find((c) => c.name === selectedCategory);
@@ -573,7 +577,7 @@ export default function Marketplace() {
   };
 
   // Section dot indicator flags
-  const hasProximityActive = selectedRadiusKm !== (isPremium ? 200 : 50) || sortBy === "proximity";
+  const hasLocationActive = selectedCountry !== "Nigeria" || selectedState !== "All" || selectedCity !== "All";
   const hasCategoryActive = selectedCategory !== "All" || selectedSubcategory !== "All";
   const hasPriceActive = Boolean(minPrice || maxPrice || selectedPriceRangeId || negotiation !== "All");
   const hasConditionActive = selectedCondition !== "All";
@@ -582,11 +586,13 @@ export default function Marketplace() {
     selectedAvailability !== "All" ||
     selectedListingType !== "All" ||
     datePosted !== "All Time" ||
-    sortBy !== "proximity";
+    sortBy !== "newest";
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
-    if (selectedRadiusKm !== (isPremium ? 200 : 50)) count++;
+    if (selectedCountry !== "Nigeria") count++;
+    if (selectedState !== "All") count++;
+    if (selectedCity !== "All") count++;
     if (selectedCategory !== "All") count++;
     if (selectedSubcategory !== "All") count++;
     if (minPrice || maxPrice || selectedPriceRangeId) count++;
@@ -597,18 +603,20 @@ export default function Marketplace() {
     if (selectedSellerType !== "All") count++;
     if (sellerVerification !== "All Sellers") count++;
     if (datePosted !== "All Time") count++;
-    if (sortBy !== "proximity") count++;
+    if (sortBy !== "newest") count++;
     return count;
   }, [
-    selectedRadiusKm, isPremium, selectedCategory, selectedSubcategory,
+    selectedCountry, selectedState, selectedCity, selectedCategory, selectedSubcategory,
     minPrice, maxPrice, selectedPriceRangeId, negotiation, selectedCondition,
     selectedAvailability, selectedListingType, selectedSellerType,
     sellerVerification, datePosted, sortBy,
   ]);
 
   const resetAllFilters = () => {
-    setSelectedRadiusKm(isPremium ? 200 : 50);
-    setSortBy("proximity");
+    setSelectedCountry("Nigeria");
+    setSelectedState("All");
+    setSelectedCity("All");
+    setSortBy("newest");
     setSelectedCategory("All");
     setSelectedSubcategory("All");
     setMinPrice("");
@@ -663,7 +671,7 @@ export default function Marketplace() {
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [
-    search, selectedRadiusKm, selectedCategory, selectedSubcategory,
+    search, selectedCountry, selectedState, selectedCity, selectedCategory, selectedSubcategory,
     minPrice, maxPrice, selectedCondition, selectedAvailability, selectedSellerType,
     selectedListingType, datePosted, negotiation, sellerVerification, sortBy,
   ]);
@@ -699,8 +707,14 @@ export default function Marketplace() {
           }
         }
 
-        // Proximity radius filter (Standard users up to 50km, Premium up to 200km)
-        if (selectedRadiusKm !== 9999 && (p.distanceKm ?? 0) > selectedRadiusKm) {
+        // CSC Location Filter (Country, State, City)
+        if (selectedCountry !== "All" && (p as any).country && (p as any).country.toLowerCase() !== selectedCountry.toLowerCase()) {
+          return false;
+        }
+        if (selectedState !== "All" && p.state && p.state.toLowerCase() !== selectedState.toLowerCase()) {
+          return false;
+        }
+        if (selectedCity !== "All" && p.city && p.city.toLowerCase() !== selectedCity.toLowerCase()) {
           return false;
         }
 
@@ -728,7 +742,7 @@ export default function Marketplace() {
         return new Date(b.datePosted).getTime() - new Date(a.datePosted).getTime();
       });
   }, [
-    products, search, selectedRadiusKm, selectedCategory,
+    products, search, selectedCountry, selectedState, selectedCity, selectedCategory,
     selectedSubcategory, minPrice, maxPrice, negotiation, selectedCondition,
     selectedAvailability, selectedListingType, selectedSellerType,
     sellerVerification, datePosted, sortBy,
@@ -774,6 +788,7 @@ export default function Marketplace() {
   const [newDesc, setNewDesc] = useState("");
   const [newCategory, setNewCategory] = useState("Electronics");
   const [newSubcategory, setNewSubcategory] = useState("Phones & Tablets");
+  const [newCountry, setNewCountry] = useState("Nigeria");
   const [newState, setNewState] = useState("Lagos");
   const [newCity, setNewCity] = useState("Ikeja");
   const [newCondition, setNewCondition] = useState<ProductCondition>("Brand New");
@@ -784,6 +799,9 @@ export default function Marketplace() {
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const newListingAvailableStates = getStatesForCountry(newCountry);
+  const newListingAvailableCities = getCitiesForState(newCountry, newState);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -807,11 +825,26 @@ export default function Marketplace() {
     }
   };
 
+  const handleNewListingCountryChange = (countryName: string) => {
+    setNewCountry(countryName);
+    const states = getStatesForCountry(countryName);
+    if (states.length > 0) {
+      setNewState(states[0].name);
+      const cities = states[0].cities;
+      setNewCity(cities.length > 0 ? cities[0] : "");
+    } else {
+      setNewState("");
+      setNewCity("");
+    }
+  };
+
   const handleNewListingStateChange = (stateName: string) => {
     setNewState(stateName);
-    const stateObj = tenantConfig.states.find((s) => s.name === stateName);
-    if (stateObj && stateObj.cities.length > 0) {
-      setNewCity(stateObj.cities[0]);
+    const cities = getCitiesForState(newCountry, stateName);
+    if (cities.length > 0) {
+      setNewCity(cities[0]);
+    } else {
+      setNewCity("");
     }
   };
 
@@ -841,6 +874,7 @@ export default function Marketplace() {
         title: newTitle.trim(),
         price: Number(newPrice),
         description: newDesc.trim() || "No description provided.",
+        country: newCountry,
         seller_type: newSellerType,
         state: newState,
         city: newCity,
@@ -866,6 +900,7 @@ export default function Marketplace() {
         sellerVerified: true,
         rating: 5.0,
         reviews: 0,
+        country: newCountry,
         state: newState,
         city: newCity,
         distanceKm: 0.1,
@@ -950,22 +985,25 @@ export default function Marketplace() {
             )}
           </button>
 
-          {/* Quick Proximity Pill */}
+          {/* Quick Location (CSC) Pill */}
           <button
             onClick={() => openFiltersOnTab("proximity")}
-            className={`flex items-center gap-1 h-7.5 px-2.5 rounded-xl border text-[11px] shrink-0 transition-all ${
-              hasProximityActive
+            className={`flex items-center gap-1.5 h-7.5 px-2.5 rounded-xl border text-[11px] shrink-0 transition-all ${
+              hasLocationActive
                 ? "bg-primary/10 border-primary text-primary font-semibold"
                 : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
             }`}
           >
-            <Compass className="h-3 w-3 text-primary shrink-0" />
-            <span>
-              {selectedRadiusKm === 9999 ? "Any Dist" : `${selectedRadiusKm}km`}
+            <Globe className="h-3 w-3 text-primary shrink-0" />
+            <span className="truncate max-w-[150px]">
+              {selectedCity !== "All"
+                ? `${selectedCity}, ${selectedState}`
+                : selectedState !== "All"
+                ? selectedState
+                : selectedCountry !== "All"
+                ? selectedCountry
+                : "Worldwide"}
             </span>
-            {isPremium && (
-              <Crown className="h-2.5 w-2.5 text-amber-500 fill-amber-500 shrink-0" />
-            )}
             <ChevronDown className="h-2.5 w-2.5 opacity-60 shrink-0" />
           </button>
 
@@ -1074,12 +1112,22 @@ export default function Marketplace() {
           <div className="flex flex-wrap items-center gap-1.5 p-2 rounded-xl bg-secondary/30 border border-border/40 text-[11px]">
             <span className="text-muted-foreground font-medium pl-1">Filtered by:</span>
             
-            {selectedRadiusKm !== 9999 && (
+            {hasLocationActive && (
               <Badge variant="secondary" className="gap-1 py-0.5 px-2 bg-primary/10 text-primary border-primary/20">
-                <Compass className="h-3 w-3" />
-                Within {selectedRadiusKm} km
-                {selectedRadiusKm > 50 && <Crown className="h-3 w-3 text-amber-500 fill-amber-500" />}
-                <X className="h-3 w-3 cursor-pointer" onClick={() => setSelectedRadiusKm(isPremium ? 200 : 50)} />
+                <Globe className="h-3 w-3" />
+                {selectedCity !== "All"
+                  ? `${selectedCity}, ${selectedState}`
+                  : selectedState !== "All"
+                  ? `${selectedState}, ${selectedCountry}`
+                  : selectedCountry}
+                <X
+                  className="h-3 w-3 cursor-pointer"
+                  onClick={() => {
+                    setSelectedCountry("Nigeria");
+                    setSelectedState("All");
+                    setSelectedCity("All");
+                  }}
+                />
               </Badge>
             )}
 
@@ -1173,7 +1221,7 @@ export default function Marketplace() {
                     </Badge>
                     <Badge variant="outline" className="absolute bottom-2 left-2 bg-background/85 text-[10px] backdrop-blur-md flex items-center gap-1">
                       <Compass className="h-3 w-3 text-primary" />
-                      {p.city} · {p.distanceKm} km
+                      {p.city}, {p.state}
                     </Badge>
                   </div>
                   <div className="p-2.5 sm:p-3">
@@ -1193,10 +1241,10 @@ export default function Marketplace() {
         <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
           <p>
             <span className="font-semibold text-foreground">{filtered.length}</span> item{filtered.length !== 1 && "s"} found
-            {selectedRadiusKm !== 9999 ? (
-              <span> within <strong className="text-foreground">{selectedRadiusKm} km</strong></span>
+            {selectedCountry !== "All" ? (
+              <span> in <strong className="text-foreground">{selectedCity !== "All" ? `${selectedCity}, ` : ""}{selectedState !== "All" ? `${selectedState}, ` : ""}{selectedCountry}</strong></span>
             ) : (
-              <span> (all distances)</span>
+              <span> (all locations)</span>
             )}
             {sortBy === "proximity" && (
               <span className="text-primary font-medium"> · sorted by nearest</span>
@@ -1349,9 +1397,9 @@ export default function Marketplace() {
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-1 border-t border-border/40">
                           <span className="flex items-center gap-1.5">
                             <MapPin className="h-3 w-3 text-primary/80" />
-                            {product.city}
+                            {product.city}, {product.state}
                             <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-primary/10 text-primary border-primary/20">
-                              {product.distanceKm} km away
+                              {product.country || "Nigeria"}
                             </Badge>
                           </span>
                           <span className="flex items-center gap-1">
@@ -1458,9 +1506,11 @@ export default function Marketplace() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
-                  setSelectedRadiusKm(isPremium ? 200 : 50);
-                  setSortBy("proximity");
-                  toast.success("Radius reset to default");
+                  setSelectedCountry("Nigeria");
+                  setSelectedState("All");
+                  setSelectedCity("All");
+                  setSortBy("newest");
+                  toast.success("Location filter reset");
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground font-semibold px-2 py-1 transition-colors"
               >
@@ -1480,169 +1530,147 @@ export default function Marketplace() {
           <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4 text-sm">
             
             {/* ─────────────────────────────────────────────────────────────
-                SECTION: PROXIMITY & RADIUS (World-Class Interactive Controller)
+                SECTION: LOCATION (Country, State, City - CSC Global Model)
                 ───────────────────────────────────────────────────────────── */}
             {(activeFilterTab === "all" || activeFilterTab === "proximity") && (
               <div className="space-y-4">
-                {/* Unified Glass Card */}
                 <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-gradient-to-b from-card/90 via-card/50 to-background/80 p-4 sm:p-5 shadow-sm space-y-4">
                   
-                  {/* Top Premium Tier Status Badge */}
+                  {/* Top Status */}
                   <div className="flex items-center justify-between">
-                    <div
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${
-                        isPremium
-                          ? "bg-amber-500/10 text-amber-500 border-amber-500/30"
-                          : "bg-muted/60 text-muted-foreground border-border"
-                      }`}
-                    >
-                      {isPremium ? (
-                        <>
-                          <Crown className="h-3 w-3 fill-amber-500" />
-                          <span>Premium Member · 200 km Radius Active</span>
-                        </>
-                      ) : (
-                        <>
-                          <Compass className="h-3 w-3 text-primary" />
-                          <span>Standard Tier · 50 km Limit</span>
-                        </>
-                      )}
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-primary/10 text-primary border border-primary/20">
+                      <Globe className="h-3 w-3" />
+                      <span>Global Marketplace Location</span>
                     </div>
 
                     <span className="text-[11px] font-medium text-muted-foreground">
-                      {isPremium ? "Extended Range" : "Local Range"}
+                      {selectedCountry === "All" ? "Worldwide" : selectedCountry}
                     </span>
                   </div>
 
-                  {/* Hero Metric & Real-time Radius Indicator */}
-                  <div className="text-center py-2 sm:py-3">
-                    <div className="inline-flex items-baseline gap-1.5">
-                      <span className="font-display text-5xl sm:text-6xl font-black tracking-tight text-gradient-blue leading-none">
-                        {selectedRadiusKm === 9999 ? "∞" : selectedRadiusKm}
-                      </span>
-                      <span className="text-base sm:text-lg font-bold uppercase tracking-wider text-muted-foreground">
-                        {selectedRadiusKm === 9999 ? "All Distances" : "KM"}
-                      </span>
+                  {/* CSC Cascading Selectors */}
+                  <div className="space-y-3">
+                    {/* 1. Country Selection */}
+                    <div>
+                      <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
+                        Country
+                      </label>
+                      <Select
+                        value={selectedCountry}
+                        onValueChange={(val) => {
+                          setSelectedCountry(val);
+                          setSelectedState("All");
+                          setSelectedCity("All");
+                        }}
+                      >
+                        <SelectTrigger className="bg-card border-border text-xs h-10 rounded-xl">
+                          <SelectValue placeholder="Select Country" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60">
+                          <SelectItem value="All">🌐 Worldwide (All Countries)</SelectItem>
+                          {COUNTRIES.map((c) => (
+                            <SelectItem key={c.code} value={c.name}>
+                              {c.flag} {c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1.5 max-w-xs mx-auto">
-                      {selectedRadiusKm === 9999
-                        ? "Showing products from all locations nationwide"
-                        : selectedRadiusKm <= 25
-                        ? `Focusing on close neighborhood and city deals within ${selectedRadiusKm} km`
-                        : selectedRadiusKm <= 50
-                        ? `Searching metropolitan area sellers up to ${selectedRadiusKm} km away`
-                        : `Exploring regional & cross-state deals up to ${selectedRadiusKm} km (Premium)`}
-                    </p>
+
+                    {/* 2. State / Region Selection */}
+                    <div>
+                      <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
+                        State / Region
+                      </label>
+                      <Select
+                        value={selectedState}
+                        disabled={selectedCountry === "All"}
+                        onValueChange={(val) => {
+                          setSelectedState(val);
+                          setSelectedCity("All");
+                        }}
+                      >
+                        <SelectTrigger className="bg-card border-border text-xs h-10 rounded-xl">
+                          <SelectValue placeholder="All States" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60">
+                          <SelectItem value="All">All States / Regions</SelectItem>
+                          {availableStates.map((s) => (
+                            <SelectItem key={s.name} value={s.name}>
+                              {s.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* 3. City Selection */}
+                    <div>
+                      <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block mb-1.5">
+                        City
+                      </label>
+                      <Select
+                        value={selectedCity}
+                        disabled={selectedState === "All"}
+                        onValueChange={setSelectedCity}
+                      >
+                        <SelectTrigger className="bg-card border-border text-xs h-10 rounded-xl">
+                          <SelectValue placeholder="All Cities" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-60">
+                          <SelectItem value="All">All Cities</SelectItem>
+                          {availableCities.map((ct) => (
+                            <SelectItem key={ct} value={ct}>
+                              {ct}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
 
-                  {/* Interactive Smooth Slider */}
-                  <div className="space-y-2 pt-1 px-1">
-                    <div className="relative flex items-center">
-                      <input
-                        type="range"
-                        min="5"
-                        max={isPremium ? 200 : 50}
-                        step="5"
-                        value={selectedRadiusKm === 9999 ? (isPremium ? 200 : 50) : selectedRadiusKm}
-                        onChange={(e) => setSelectedRadiusKm(Number(e.target.value))}
-                        className="w-full accent-primary h-2 bg-secondary/80 rounded-full cursor-pointer transition-all"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground px-0.5">
-                      <span>5 km</span>
-                      <span className={!isPremium && selectedRadiusKm === 50 ? "text-primary font-bold" : ""}>
-                        50 km {!isPremium && "(Free Max)"}
-                      </span>
-                      {isPremium ? (
-                        <span className="text-amber-500 font-bold flex items-center gap-1">
-                          <Crown className="h-3 w-3 fill-amber-500" /> 200 km (Premium Max)
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground/50 flex items-center gap-1">
-                          <Crown className="h-3 w-3" /> 200 km (Premium)
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Preset Pills */}
+                  {/* Location Presets */}
                   <div className="pt-1">
                     <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground/80 block mb-2">
-                      Quick Radius Presets
+                      Popular Hubs (Nigeria & Global)
                     </span>
-                    <div className="grid grid-cols-3 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                       {[
-                        { km: 10, label: "10 km", tag: "Local", premium: false },
-                        { km: 25, label: "25 km", tag: "City", premium: false },
-                        { km: 50, label: "50 km", tag: "Metro", premium: false },
-                        { km: 100, label: "100 km", tag: "Regional", premium: true },
-                        { km: 200, label: "200 km", tag: "Premium Max", premium: true },
-                        { km: 9999, label: "Any Distance", tag: "All Listings", premium: false },
-                      ].map((item) => {
-                        const isSelected = selectedRadiusKm === item.km;
-                        const isLocked = item.premium && !isPremium;
+                        { label: "Lagos, NG", country: "Nigeria", state: "Lagos", city: "All" },
+                        { label: "Abuja (FCT), NG", country: "Nigeria", state: "Abuja (FCT)", city: "All" },
+                        { label: "Rivers, NG", country: "Nigeria", state: "Rivers", city: "All" },
+                        { label: "Oyo, NG", country: "Nigeria", state: "Oyo", city: "All" },
+                        { label: "All Nigeria", country: "Nigeria", state: "All", city: "All" },
+                        { label: "Worldwide", country: "All", state: "All", city: "All" },
+                      ].map((hub) => {
+                        const isMatch =
+                          selectedCountry === hub.country &&
+                          selectedState === hub.state &&
+                          selectedCity === hub.city;
 
                         return (
                           <button
-                            key={item.km}
+                            key={hub.label}
                             type="button"
-                            onClick={() => handleRadiusSelect(item.km)}
-                            className={`flex flex-col items-center justify-center p-2.5 rounded-2xl border text-center transition-all ${
-                              isSelected
-                                ? "gradient-blue text-primary-foreground border-transparent font-bold shadow-md shadow-primary/20 scale-[1.02]"
-                                : isLocked
-                                ? "bg-card/40 border-border/40 text-muted-foreground opacity-60 hover:opacity-100"
-                                : "bg-card/80 border-border/70 hover:bg-muted text-foreground"
+                            onClick={() => {
+                              setSelectedCountry(hub.country);
+                              setSelectedState(hub.state);
+                              setSelectedCity(hub.city);
+                              toast.success(`Filter set to ${hub.label}`);
+                            }}
+                            className={`p-2 rounded-xl border text-xs font-semibold text-center transition-all ${
+                              isMatch
+                                ? "gradient-blue text-primary-foreground border-transparent shadow-xs"
+                                : "bg-card/70 border-border hover:bg-muted text-foreground"
                             }`}
                           >
-                            <div className="flex items-center gap-1 text-xs font-bold leading-tight">
-                              <span>{item.label}</span>
-                              {item.premium && (
-                                <Crown
-                                  className={`h-3 w-3 ${
-                                    isSelected ? "text-amber-200 fill-amber-200" : "text-amber-500 fill-amber-500"
-                                  }`}
-                                />
-                              )}
-                              {isSelected && <Check className="h-3 w-3 ml-0.5 stroke-[3]" />}
-                            </div>
-                            <span
-                              className={`text-[10px] mt-0.5 ${
-                                isSelected ? "text-primary-foreground/85" : "text-muted-foreground"
-                              }`}
-                            >
-                              {item.tag}
-                            </span>
+                            {hub.label}
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Modern Proximity Sort Switch */}
-                  <div className="pt-2 border-t border-border/50 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                        <ArrowUpDown className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-bold text-foreground block">
-                          Sort by Nearest Proximity
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          Closest items will appear first
-                        </span>
-                      </div>
-                    </div>
-
-                    <Switch
-                      checked={sortBy === "proximity"}
-                      onCheckedChange={(checked) => {
-                        setSortBy(checked ? "proximity" : "newest");
-                        toast.success(checked ? "Sorted by nearest proximity" : "Default sorting restored");
-                      }}
-                    />
-                  </div>
                 </div>
               </div>
             )}
@@ -2067,8 +2095,8 @@ export default function Marketplace() {
               className="h-11 flex-1 rounded-xl gradient-blue text-primary-foreground font-bold text-xs shadow-md shadow-primary/20 hover:shadow-glow transition-all"
             >
               {activeFilterTab === "proximity"
-                ? `Show ${filtered.length} Product${filtered.length !== 1 ? "s" : ""} ${
-                    selectedRadiusKm === 9999 ? "(All Distances)" : `Within ${selectedRadiusKm} km`
+                ? `Show ${filtered.length} Product${filtered.length !== 1 ? "s" : ""} in ${
+                    selectedCountry === "All" ? "Worldwide" : selectedCountry
                   }`
                 : `Show ${filtered.length} Product${filtered.length !== 1 ? "s" : ""}`}
             </Button>
@@ -2155,18 +2183,18 @@ export default function Marketplace() {
                   </div>
                 </div>
 
-                {/* Location & Proximity Specs */}
+                {/* Location Specs */}
                 <div className="p-2.5 rounded-xl bg-secondary/30 border border-border/40 flex items-center justify-between">
                   <div>
                     <span className="text-muted-foreground text-[10px] block uppercase font-bold">Location</span>
                     <span className="font-semibold text-foreground flex items-center gap-1 mt-0.5 text-xs">
                       <MapPin className="h-3.5 w-3.5 text-primary" />
-                      {selectedProduct.city}, {selectedProduct.state}
+                      {selectedProduct.city}, {selectedProduct.state}, {selectedProduct.country || "Nigeria"}
                     </span>
                   </div>
                   <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 font-semibold text-xs flex items-center gap-1">
-                    <Compass className="h-3.5 w-3.5" />
-                    {selectedProduct.distanceKm} km away
+                    <Globe className="h-3.5 w-3.5" />
+                    {selectedProduct.country || "Nigeria"}
                   </Badge>
                 </div>
               </div>
@@ -2246,6 +2274,23 @@ export default function Marketplace() {
               </div>
             </div>
 
+            {/* Country Selection */}
+            <div>
+              <label className="font-medium text-muted-foreground mb-1 block">Country</label>
+              <Select value={newCountry} onValueChange={handleNewListingCountryChange}>
+                <SelectTrigger className="bg-secondary/80 border-border text-xs h-9 rounded-xl">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-56">
+                  {COUNTRIES.map((c) => (
+                    <SelectItem key={c.code} value={c.name}>
+                      {c.flag} {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             {/* Location (State & Dependent City) */}
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -2255,8 +2300,8 @@ export default function Marketplace() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="max-h-56">
-                    {tenantConfig.states.map((s) => (
-                      <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>
+                    {newListingAvailableStates.map((s) => (
+                      <SelectItem key={s.name} value={s.name}>{s.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -2269,11 +2314,9 @@ export default function Marketplace() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="max-h-56">
-                    {tenantConfig.states
-                      .find((s) => s.name === newState)
-                      ?.cities.map((city) => (
-                        <SelectItem key={city} value={city}>{city}</SelectItem>
-                      ))}
+                    {newListingAvailableCities.map((city) => (
+                      <SelectItem key={city} value={city}>{city}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>

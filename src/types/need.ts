@@ -38,7 +38,10 @@ export interface Need {
   avatar: string;
   avatarUrl?: string;
   location: string;
-  distanceKm: number; // For 50km geofence filter
+  country?: string;
+  state?: string;
+  city?: string;
+  distanceKm: number;
   radius?: string;
   title?: string;
   text: string; // Description

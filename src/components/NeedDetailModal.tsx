@@ -166,6 +166,7 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
 
   // Format expiry remaining
   const remainingHours = Math.max(0, Math.round((need.expiresAt - Date.now()) / (3600 * 1000)));
+  const displayLocation = (need.location || "").replace(/\s*\(\d+(\.\d+)?\s*km\s*away\)/gi, "").trim() || "Nigeria";
 
   return (
     <>
@@ -200,7 +201,7 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                   <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5 flex-wrap">
                     <span className="flex items-center gap-0.5">
                       <MapPin className="h-2.5 w-2.5 text-primary" />
-                      {need.location} ({need.distanceKm} km away)
+                      {displayLocation}
                     </span>
                     <span>·</span>
                     <span className="flex items-center gap-0.5 text-primary font-medium">
@@ -366,12 +367,12 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                   </div>
                 )}
 
-                {/* Expiry & Geofence Details */}
+                {/* Expiry & Location Details */}
                 <div className="p-2.5 rounded-xl bg-muted/40 border border-border/80 text-[11px] space-y-1 text-muted-foreground">
                   <div className="flex justify-between">
-                    <span>Distance from you:</span>
+                    <span>Location:</span>
                     <span className="font-semibold text-foreground">
-                      {need.distanceKm} km away
+                      {need.location}
                     </span>
                   </div>
                   <div className="flex justify-between">

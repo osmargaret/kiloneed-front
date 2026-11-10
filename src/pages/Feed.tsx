@@ -15,25 +15,30 @@ import {
   SlidersHorizontal,
   ChevronDown,
   RotateCcw,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Need } from "@/types/need";
+import { needsStore } from "@/services/needsStore";
 import {
-  needsStore,
-  USER_CURRENT_LOCATION,
-} from "@/services/needsStore";
-
-const DISTANCE_OPTIONS = [
-  { value: 5, label: "5 km" },
-  { value: 10, label: "10 km" },
-  { value: 25, label: "25 km" },
-  { value: 50, label: "50 km" },
-];
+  COUNTRIES,
+  getStatesForCountry,
+  getCitiesForState,
+} from "@/config/cscData";
 
 export const Feed = () => {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDistance, setSelectedDistance] = useState<number>(50);
+  // CSC Location Filter: Country, State, City (Default: All or Nigeria)
+  const [selectedCountry, setSelectedCountry] = useState<string>("Nigeria");
+  const [selectedState, setSelectedState] = useState<string>("All");
+  const [selectedCity, setSelectedCity] = useState<string>("All");
   const [showFilters, setShowFilters] = useState(false);
+
+  const availableStates = selectedCountry !== "All" ? getStatesForCountry(selectedCountry) : [];
+  const availableCities =
+    selectedCountry !== "All" && selectedState !== "All"
+      ? getCitiesForState(selectedCountry, selectedState)
+      : [];
 
   const [page, setPage] = useState(1);
   const [pageSize] = useState(4); // Load 4 items per batch for smooth infinite scrolling
@@ -45,7 +50,10 @@ export const Feed = () => {
   const feedBottomRef = useRef<HTMLDivElement>(null);
   const observerTargetRef = useRef<HTMLDivElement>(null);
 
-  const activeFiltersCount = selectedDistance !== 50 ? 1 : 0;
+  const activeFiltersCount =
+    (selectedCountry !== "All" && selectedCountry !== "Nigeria" ? 1 : 0) +
+    (selectedState !== "All" ? 1 : 0) +
+    (selectedCity !== "All" ? 1 : 0);
 
   // Load needs from store based on current criteria
   const loadNeeds = useCallback(
@@ -54,8 +62,10 @@ export const Feed = () => {
         searchQuery,
         category: "all",
         type: "all",
-        maxDistanceKm: selectedDistance,
-        ignoreGeofence: false,
+        country: selectedCountry,
+        state: selectedState,
+        city: selectedCity,
+        ignoreGeofence: true,
         ignoreIndustry: true,
         page: currentPage,
         pageSize,
@@ -69,7 +79,7 @@ export const Feed = () => {
       setTotalCount(result.totalCount);
       setHasMore(result.hasMore);
     },
-    [searchQuery, selectedDistance, pageSize]
+    [searchQuery, selectedCountry, selectedState, selectedCity, pageSize]
   );
 
   // Initial backend sync on component mount
@@ -83,7 +93,7 @@ export const Feed = () => {
   useEffect(() => {
     setPage(1);
     loadNeeds(1, false);
-  }, [searchQuery, selectedDistance, loadNeeds]);
+  }, [searchQuery, selectedCountry, selectedState, selectedCity, loadNeeds]);
 
   // Infinite Scroll IntersectionObserver
   useEffect(() => {
@@ -121,9 +131,11 @@ export const Feed = () => {
   };
 
   const resetFilters = () => {
-    setSelectedDistance(50);
+    setSelectedCountry("Nigeria");
+    setSelectedState("All");
+    setSelectedCity("All");
     setSearchQuery("");
-    toast.success("Filters reset to default 50km geofence");
+    toast.success("Location filter reset to All Nigeria");
   };
 
   const scrollToTop = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -180,17 +192,26 @@ export const Feed = () => {
           {/* Quick Filter Pills Row */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0">
-              {/* Distance Quick Pill */}
+              {/* CSC Location Filter Quick Pill */}
               <button
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-1 h-7 px-2.5 rounded-lg border text-[11px] font-medium shrink-0 transition-all ${
-                  selectedDistance !== 50
+                className={`flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11px] font-medium shrink-0 transition-all ${
+                  activeFiltersCount > 0
                     ? "bg-primary/10 border-primary text-primary font-semibold"
                     : "bg-card border-border hover:bg-muted text-muted-foreground hover:text-foreground"
                 }`}
+                title="Filter by Country, State, City"
               >
-                <MapPin className="h-3 w-3 text-primary shrink-0" />
-                <span>{`${selectedDistance}km`}</span>
+                <Globe className="h-3 w-3 text-primary shrink-0" />
+                <span className="truncate max-w-[170px]">
+                  {selectedCity !== "All"
+                    ? `${selectedCity}, ${selectedState}`
+                    : selectedState !== "All"
+                    ? `${selectedState}, ${selectedCountry}`
+                    : selectedCountry !== "All"
+                    ? selectedCountry
+                    : "Worldwide (All)"}
+                </span>
                 <ChevronDown className="h-2.5 w-2.5 opacity-60 shrink-0" />
               </button>
 
@@ -199,7 +220,7 @@ export const Feed = () => {
                 <button
                   onClick={resetFilters}
                   className="flex items-center gap-1 h-7 px-2 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-[11px] font-semibold shrink-0 hover:bg-destructive/20 transition-colors"
-                  title="Reset distance to 50km"
+                  title="Reset to All Nigeria"
                 >
                   <RotateCcw className="h-2.5 w-2.5" />
                   <span>Reset</span>
@@ -218,15 +239,15 @@ export const Feed = () => {
             </button>
           </div>
 
-          {/* Expandable Distance Filter Sheet */}
+          {/* Expandable CSC Location Filter Sheet */}
           {showFilters && (
             <div className="p-3 rounded-xl bg-card border border-border shadow-card space-y-3 animate-in fade-in duration-200">
               
               {/* Header inside filter sheet */}
               <div className="flex items-center justify-between border-b border-border pb-2">
                 <div className="flex items-center gap-1.5">
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
-                  <span className="text-xs font-semibold text-foreground">Filter Needs</span>
+                  <Globe className="h-3.5 w-3.5 text-primary" />
+                  <span className="text-xs font-semibold text-foreground">Location Filter (Country, State, City)</span>
                   {activeFiltersCount > 0 && (
                     <Badge variant="secondary" className="text-[10px] h-4 px-1.5">
                       Active
@@ -252,45 +273,97 @@ export const Feed = () => {
                 </div>
               </div>
 
-              {/* Distance Filter */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
-                    <MapPin className="h-3 w-3 text-primary" />
-                    Filter by Distance
+              {/* CSC Selectors */}
+              <div className="space-y-2.5">
+                {/* 1. Country Selection */}
+                <div>
+                  <label className="text-[10px] uppercase font-bold text-muted-foreground block mb-1">
+                    Country (Global)
                   </label>
-                  <span className="text-[10px] text-muted-foreground">
-                    Within {selectedDistance} km of {USER_CURRENT_LOCATION}
-                  </span>
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {DISTANCE_OPTIONS.map((dist) => (
-                    <button
-                      key={dist.value}
-                      onClick={() => setSelectedDistance(dist.value)}
-                      className={`text-[11px] py-1.5 px-2 rounded-lg border text-center transition-all ${
-                        selectedDistance === dist.value
-                          ? "gradient-blue text-primary-foreground font-semibold border-transparent shadow-xs"
-                          : "border-border hover:bg-muted text-foreground bg-muted/20"
-                      }`}
+                  <div className="relative">
+                    <select
+                      value={selectedCountry}
+                      onChange={(e) => {
+                        const newC = e.target.value;
+                        setSelectedCountry(newC);
+                        setSelectedState("All");
+                        setSelectedCity("All");
+                      }}
+                      className="w-full h-8 px-2.5 pr-8 rounded-lg bg-secondary/80 border border-border text-xs text-foreground font-medium appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
                     >
-                      {dist.label}
-                    </button>
-                  ))}
+                      <option value="All">🌐 Worldwide (All Countries)</option>
+                      {COUNTRIES.map((c) => (
+                        <option key={c.code} value={c.name}>
+                          {c.flag} {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                  </div>
+                </div>
+
+                {/* 2. State & City Row */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-muted-foreground block mb-1">
+                      State / Region
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={selectedState}
+                        disabled={selectedCountry === "All"}
+                        onChange={(e) => {
+                          setSelectedState(e.target.value);
+                          setSelectedCity("All");
+                        }}
+                        className="w-full h-8 px-2 pr-7 rounded-lg bg-secondary/80 border border-border text-xs text-foreground font-medium appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="All">All States</option>
+                        {availableStates.map((s) => (
+                          <option key={s.name} value={s.name}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] uppercase font-bold text-muted-foreground block mb-1">
+                      City
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={selectedCity}
+                        disabled={selectedState === "All"}
+                        onChange={(e) => setSelectedCity(e.target.value)}
+                        className="w-full h-8 px-2 pr-7 rounded-lg bg-secondary/80 border border-border text-xs text-foreground font-medium appearance-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus:ring-1 focus:ring-primary"
+                      >
+                        <option value="All">All Cities</option>
+                        {availableCities.map((ct) => (
+                          <option key={ct} value={ct}>
+                            {ct}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                    </div>
+                  </div>
                 </div>
               </div>
 
               {/* Bottom Done button */}
               <div className="pt-2 border-t border-border flex items-center justify-between">
                 <span className="text-[11px] text-muted-foreground">
-                  {totalCount} {totalCount === 1 ? "need matches" : "needs match"} your criteria
+                  {totalCount} {totalCount === 1 ? "need matches" : "needs match"} this location
                 </span>
                 <Button
                   size="sm"
                   onClick={() => setShowFilters(false)}
                   className="gradient-blue text-primary-foreground text-[11px] font-semibold h-7 rounded-lg px-3"
                 >
-                  Done
+                  Apply & Close
                 </Button>
               </div>
 
@@ -396,7 +469,7 @@ export const Feed = () => {
             </Button>
           ) : displayedNeeds.length > 0 ? (
             <div className="text-center text-[11px] text-muted-foreground py-2 flex items-center justify-center gap-1">
-              <span>All {totalCount} needs loaded within your 50km geofence</span>
+              <span>All {totalCount} needs loaded for {selectedCountry === "All" ? "Worldwide" : selectedCountry}</span>
               <button
                 onClick={scrollToTop}
                 className="text-primary hover:underline font-semibold ml-2 flex items-center gap-0.5"
