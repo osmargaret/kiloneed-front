@@ -695,8 +695,8 @@ export default function Profile() {
                         <Button
                           size="sm"
                           variant={tier.name === user.subscription ? "outline" : "default"}
-                          className="h-7 text-xs px-3 rounded-full"
-                          onClick={() => toast.info(`${tier.name} plan selected`)}
+                          className="h-6.5 text-[11px] px-2.5 rounded-lg"
+                          onClick={() => navigate("/subscription")}
                         >
                           {tier.name === user.subscription ? "Current" : "Upgrade"}
                         </Button>

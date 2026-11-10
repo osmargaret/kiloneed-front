@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { walletApiService } from "@/services/apiClient";
+import { authService } from "@/services/authService";
 import { MobileLayout } from "@/components/MobileLayout";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,8 @@ import {
   Check,
   ChevronRight,
   AlertCircle,
+  Loader2,
+  Receipt,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -84,104 +87,126 @@ const SUBSCRIPTION_PLANS = [
   },
 ];
 
-// Mock platform billing records (subscriptions & ad promotions)
-const mockBillingHistory = [
-  {
-    id: "INV-2026-001",
-    description: "Premium Merchant Plan (Monthly)",
-    category: "subscription" as const,
-    amount: 12500,
-    date: "Mar 28, 2026",
-    status: "paid" as const,
-    paymentMethod: "Visa ending in 4242",
-    invoice: {
-      items: [{ name: "Premium Merchant Plan - Monthly Subscription", qty: 1, price: 12500 }],
-      subtotal: 12500,
-      vat: 0,
-      total: 12500,
-    },
-  },
-  {
-    id: "INV-2026-002",
-    description: "Marketplace Featured Listing Boost (7 Days)",
-    category: "boost" as const,
-    amount: 5000,
-    date: "Mar 15, 2026",
-    status: "paid" as const,
-    paymentMethod: "Visa ending in 4242",
-    invoice: {
-      items: [{ name: "Featured Product Slot - 7 Days", qty: 1, price: 5000 }],
-      subtotal: 5000,
-      vat: 0,
-      total: 5000,
-    },
-  },
-  {
-    id: "INV-2026-003",
-    description: "Category Banner Sponsored Placement",
-    category: "boost" as const,
-    amount: 8000,
-    date: "Feb 28, 2026",
-    status: "paid" as const,
-    paymentMethod: "Mastercard ending in 8888",
-    invoice: {
-      items: [{ name: "Category Top Banner - 14 Days", qty: 1, price: 8000 }],
-      subtotal: 8000,
-      vat: 0,
-      total: 8000,
-    },
-  },
-  {
-    id: "INV-2026-004",
-    description: "Pro Merchant Plan (Monthly)",
-    category: "subscription" as const,
-    amount: 5000,
-    date: "Feb 01, 2026",
-    status: "paid" as const,
-    paymentMethod: "Visa ending in 4242",
-    invoice: {
-      items: [{ name: "Pro Merchant Plan - Monthly Subscription", qty: 1, price: 5000 }],
-      subtotal: 5000,
-      vat: 0,
-      total: 5000,
-    },
-  },
-];
+export interface BillingReceipt {
+  id: string;
+  description: string;
+  category: "subscription" | "boost";
+  amount: number;
+  date: string;
+  status: "paid" | "pending" | "failed";
+  paymentMethod: string;
+  invoice: {
+    items: { name: string; qty: number; price: number }[];
+    subtotal: number;
+    vat: number;
+    total: number;
+  };
+}
 
 export default function Subscription() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "annual">("monthly");
-  const [currentPlanId, setCurrentPlanId] = useState("premium");
-  const [selectedInvoice, setSelectedInvoice] = useState<typeof mockBillingHistory[0] | null>(null);
+  const [currentPlanId, setCurrentPlanId] = useState<string>(() => {
+    return localStorage.getItem("kiloneed_subscription") || "free";
+  });
+  const [billingHistory, setBillingHistory] = useState<BillingReceipt[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [selectedInvoice, setSelectedInvoice] = useState<BillingReceipt | null>(null);
   const [changePlanModalOpen, setChangePlanModalOpen] = useState(false);
+  const [targetPlan, setTargetPlan] = useState<typeof SUBSCRIPTION_PLANS[0] | null>(null);
+  const [isChangingPlan, setIsChangingPlan] = useState(false);
 
-  // Returning from Paystack checkout: confirm the payment with the server.
+  // Sync active subscription and billing history from backend
+  const loadSubscriptionData = () => {
+    authService
+      .getMe()
+      .then((res) => {
+        const role = (res?.user?.role || "").toLowerCase();
+        if (role.includes("premium")) {
+          setCurrentPlanId("premium");
+          localStorage.setItem("kiloneed_subscription", "premium");
+        } else if (role.includes("pro")) {
+          setCurrentPlanId("pro");
+          localStorage.setItem("kiloneed_subscription", "pro");
+        } else {
+          const stored = localStorage.getItem("kiloneed_subscription");
+          if (stored && ["free", "pro", "premium"].includes(stored)) {
+            setCurrentPlanId(stored);
+          } else {
+            setCurrentPlanId("free");
+          }
+        }
+      })
+      .catch(() => {});
+
+    walletApiService
+      .getTransactions()
+      .then((res) => {
+        if (res && Array.isArray(res.transactions)) {
+          const mapped: BillingReceipt[] = res.transactions.map((t: any) => {
+            const desc = t.description || (t.type === "payment" ? "Subscription Payment" : "Wallet Funding");
+            const amt = Number(t.amount) || 0;
+            const dateStr = t.created_at
+              ? new Date(t.created_at).toLocaleDateString("en-US", {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                })
+              : "Recent";
+
+            return {
+              id: t.reference || `TXN-${t.id}`,
+              description: desc,
+              category: desc.toLowerCase().includes("boost") ? "boost" : "subscription",
+              amount: amt,
+              date: dateStr,
+              status: t.status === "successful" ? "paid" : t.status || "pending",
+              paymentMethod: t.metadata?.method ? `${t.metadata.method} ending in card` : "Card / Paystack",
+              invoice: {
+                items: [{ name: desc, qty: 1, price: amt }],
+                subtotal: amt,
+                vat: 0,
+                total: amt,
+              },
+            };
+          });
+          setBillingHistory(mapped);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsLoadingHistory(false));
+  };
+
+  useEffect(() => {
+    loadSubscriptionData();
+  }, []);
+
+  // Returning from Paystack checkout: confirm payment with backend in real time
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const reference = params.get("reference") || params.get("trxref");
     if (!reference) return;
 
     window.history.replaceState({}, "", window.location.pathname);
+    toast.info("Verifying subscription payment in real time...");
     walletApiService
       .verifyPaystack(reference)
       .then((res) => {
         if (res.paystack_status === "success") {
-          const planName = (res as any)?.transaction?.metadata?.plan_id;
-          if (planName) {
-            setCurrentPlanId(planName);
-            localStorage.setItem("kiloneed_subscription", planName);
-          }
-          toast.success("Payment confirmed. Thank you!");
+          const planName = (res as any)?.transaction?.metadata?.plan_id || "pro";
+          setCurrentPlanId(planName);
+          localStorage.setItem("kiloneed_subscription", planName);
+          toast.success("Payment confirmed! Your subscription is now active in real time.");
+          loadSubscriptionData();
         } else if (res.paystack_status === "failed") {
           toast.error("Payment was not completed.");
         } else {
-          toast.info("Payment is still processing. We will update your account as soon as it is confirmed.");
+          toast.info("Payment is processing. We will update your account shortly.");
         }
       })
-      .catch(() => toast.error("Could not confirm your payment. Please check again shortly."));
+      .catch(() => toast.error("Could not verify payment status."));
   }, []);
-  const [targetPlan, setTargetPlan] = useState<typeof SUBSCRIPTION_PLANS[0] | null>(null);
 
-  const activePlan = SUBSCRIPTION_PLANS.find((p) => p.id === currentPlanId) || SUBSCRIPTION_PLANS[2];
+  const activePlan = SUBSCRIPTION_PLANS.find((p) => p.id === currentPlanId) || SUBSCRIPTION_PLANS[0];
 
   const handleSelectPlan = (plan: typeof SUBSCRIPTION_PLANS[0]) => {
     if (plan.id === currentPlanId) {
@@ -193,10 +218,11 @@ export default function Subscription() {
   };
 
   const handleConfirmPlanChange = async () => {
-    if (!targetPlan) return;
+    if (!targetPlan || isChangingPlan) return;
     const amount =
       billingCycle === "annual" ? targetPlan.annualPrice : targetPlan.monthlyPrice;
-    setChangePlanModalOpen(false);
+    setIsChangingPlan(true);
+
     try {
       const res = await walletApiService.subscribe({
         plan_id: targetPlan.id,
@@ -204,17 +230,23 @@ export default function Subscription() {
         amount,
         billing_cycle: billingCycle,
       });
+
       if (res?.authorization_url && amount > 0) {
-        // Paid plans only activate once Paystack confirms the payment.
-        toast.info("Redirecting to Paystack to complete your payment...");
+        toast.info("Redirecting to Paystack checkout to complete subscription...");
         window.location.href = res.authorization_url;
         return;
       }
+
+      // Free plan or direct switch
       setCurrentPlanId(targetPlan.id);
       localStorage.setItem("kiloneed_subscription", targetPlan.id);
-      toast.success(`Successfully switched to ${targetPlan.name}!`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Unable to change your plan right now");
+      toast.success(`Switched to ${targetPlan.name} in real time!`);
+      setChangePlanModalOpen(false);
+      loadSubscriptionData();
+    } catch (err: any) {
+      toast.error(err?.message || "Unable to change your plan right now");
+    } finally {
+      setIsChangingPlan(false);
     }
   };
   return (
@@ -236,7 +268,9 @@ export default function Subscription() {
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Renews on Dec 28, 2026 • ₦{activePlan.monthlyPrice.toLocaleString()}/month
+                  {activePlan.monthlyPrice > 0
+                    ? `Active Subscription • ₦${activePlan.monthlyPrice.toLocaleString()}/mo`
+                    : "Free Starter Tier • Always free"}
                 </p>
               </div>
             </div>
@@ -246,32 +280,32 @@ export default function Subscription() {
           <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 text-xs">
             <div className="flex items-center gap-1.5 text-foreground font-medium">
               <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="truncate">Unlimited listings</span>
+              <span className="truncate">{activePlan.monthlyPrice > 0 ? "Unlimited listings" : "Up to 5 listings"}</span>
             </div>
             <div className="flex items-center gap-1.5 text-foreground font-medium">
               <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="truncate">Verified Badge</span>
+              <span className="truncate">{activePlan.monthlyPrice > 0 ? "Verified Badge" : "Basic discovery"}</span>
             </div>
             <div className="flex items-center gap-1.5 text-foreground font-medium">
               <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="truncate">Search priority</span>
+              <span className="truncate">{activePlan.monthlyPrice > 0 ? "Priority search" : "Direct messaging"}</span>
             </div>
             <div className="flex items-center gap-1.5 text-foreground font-medium">
               <CheckCircle2 className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span className="truncate">24/7 Support</span>
+              <span className="truncate">{activePlan.monthlyPrice > 0 ? "24/7 Support" : "Trade analytics"}</span>
             </div>
           </div>
 
           <div className="flex items-center justify-between pt-1">
             <span className="text-[11px] text-muted-foreground flex items-center gap-1">
               <CreditCard className="w-3 h-3" />
-              Billed to Visa •••• 4242
+              {activePlan.monthlyPrice > 0 ? "Billed via Paystack" : "No card required"}
             </span>
             <Button
               size="sm"
               variant="outline"
-              onClick={() => toast.info("Payment method updated")}
-              className="h-7 text-xs rounded-xl border-border px-2.5"
+              onClick={() => toast.info("Payment methods are managed securely during Paystack checkout.")}
+              className="h-6 text-[10px] rounded-lg border-border px-2"
             >
               Update Card
             </Button>
@@ -291,7 +325,7 @@ export default function Subscription() {
               <button
                 onClick={() => setBillingCycle("monthly")}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-semibold transition-all",
+                  "px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all",
                   billingCycle === "monthly"
                     ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -302,14 +336,14 @@ export default function Subscription() {
               <button
                 onClick={() => setBillingCycle("annual")}
                 className={cn(
-                  "px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1",
+                  "px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all flex items-center gap-1",
                   billingCycle === "annual"
                     ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <span>Annual</span>
-                <span className="text-[9px] px-1 py-0.2 rounded-full bg-emerald-500 text-white font-bold">
+                <span className="text-[8px] px-1 py-0.1 rounded-full bg-emerald-500 text-white font-bold">
                   -20%
                 </span>
               </button>
@@ -326,7 +360,7 @@ export default function Subscription() {
                 <div
                   key={plan.id}
                   className={cn(
-                    "rounded-2xl border p-4 transition-all bg-card space-y-3",
+                    "rounded-2xl border p-3.5 transition-all bg-card space-y-2.5",
                     isCurrent
                       ? "border-primary shadow-sm ring-1 ring-primary/30"
                       : "border-border hover:border-primary/40"
@@ -335,30 +369,30 @@ export default function Subscription() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-bold text-sm text-foreground">{plan.name}</h4>
+                        <h4 className="font-bold text-xs sm:text-sm text-foreground">{plan.name}</h4>
                         {isCurrent && (
-                          <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] py-0 px-1.5 font-bold">
+                          <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] py-0 px-1.5 font-bold">
                             Current Plan
                           </Badge>
                         )}
                         {!isCurrent && plan.popular && (
-                          <Badge variant="outline" className="border-amber-500/50 text-amber-500 text-[10px] py-0 px-1.5">
+                          <Badge variant="outline" className="border-amber-500/50 text-amber-500 text-[9px] py-0 px-1.5">
                             Popular
                           </Badge>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">{plan.description}</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">{plan.description}</p>
                     </div>
 
                     <div className="text-right shrink-0">
                       <div className="flex items-baseline justify-end gap-0.5">
-                        <span className="font-bold text-base font-display text-foreground">
+                        <span className="font-bold text-sm sm:text-base font-display text-foreground">
                           {price === 0 ? "Free" : `₦${price.toLocaleString()}`}
                         </span>
-                        {price > 0 && <span className="text-[10px] text-muted-foreground">/mo</span>}
+                        {price > 0 && <span className="text-[9px] text-muted-foreground">/mo</span>}
                       </div>
                       {billingCycle === "annual" && plan.annualPrice > 0 && (
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[9px] text-muted-foreground">
                           ₦{plan.annualPrice.toLocaleString()} billed yearly
                         </p>
                       )}
@@ -366,10 +400,10 @@ export default function Subscription() {
                   </div>
 
                   {/* Features list */}
-                  <div className="space-y-1.5 pt-1 border-t border-border/50">
+                  <div className="space-y-1 pt-1 border-t border-border/50">
                     {plan.features.map((feat, i) => (
-                      <div key={i} className="flex items-center gap-2 text-xs text-foreground/90">
-                        <Check className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <div key={i} className="flex items-center gap-1.5 text-[11px] text-foreground/90">
+                        <Check className="w-3 h-3 text-primary shrink-0" />
                         <span>{feat}</span>
                       </div>
                     ))}
@@ -381,10 +415,10 @@ export default function Subscription() {
                     onClick={() => handleSelectPlan(plan)}
                     disabled={isCurrent}
                     className={cn(
-                      "w-full rounded-xl text-xs font-semibold h-9",
+                      "w-full rounded-lg text-[11px] font-semibold h-7.5 px-3 transition-all",
                       isCurrent
                         ? "border-border text-muted-foreground bg-muted/40 cursor-default"
-                        : "gradient-blue text-primary-foreground shadow-xs"
+                        : "gradient-blue text-primary-foreground shadow-xs hover:opacity-95"
                     )}
                   >
                     {isCurrent ? "Current Plan" : `Switch to ${plan.name}`}
@@ -400,47 +434,70 @@ export default function Subscription() {
           <div className="flex items-center justify-between px-1">
             <div>
               <h3 className="text-sm font-bold text-foreground">Billing Receipts & Invoices</h3>
-              <p className="text-xs text-muted-foreground">Receipts for platform subscriptions & featured boosts</p>
+              <p className="text-xs text-muted-foreground">Official VAT invoices for subscriptions & ad promotions</p>
             </div>
           </div>
 
-          <div className="bg-card rounded-2xl border border-border divide-y divide-border/60 overflow-hidden shadow-xs">
-            {mockBillingHistory.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => setSelectedInvoice(item)}
-                className="flex items-center justify-between p-3.5 hover:bg-muted/40 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    {item.category === "subscription" ? (
-                      <Crown className="w-4 h-4 text-amber-500" />
-                    ) : (
-                      <Megaphone className="w-4 h-4 text-primary" />
-                    )}
+          {isLoadingHistory ? (
+            <div className="p-6 text-center text-xs text-muted-foreground bg-card rounded-2xl border border-border flex items-center justify-center gap-2">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+              <span>Loading receipts...</span>
+            </div>
+          ) : billingHistory.length === 0 ? (
+            <div className="p-6 text-center rounded-2xl bg-card border border-border/70 space-y-1.5">
+              <Receipt className="w-8 h-8 text-muted-foreground/40 mx-auto" />
+              <p className="text-xs font-semibold text-foreground">No Billing Receipts Yet</p>
+              <p className="text-[11px] text-muted-foreground max-w-sm mx-auto">
+                Official receipts and VAT invoices for subscription upgrades and ad campaigns will automatically appear here once completed.
+              </p>
+            </div>
+          ) : (
+            <div className="bg-card rounded-2xl border border-border divide-y divide-border/60 overflow-hidden shadow-xs">
+              {billingHistory.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => setSelectedInvoice(item)}
+                  className="flex items-center justify-between p-3 hover:bg-muted/40 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      {item.category === "subscription" ? (
+                        <Crown className="w-4 h-4 text-amber-500" />
+                      ) : (
+                        <Megaphone className="w-4 h-4 text-primary" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-foreground truncate">{item.description}</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                        {item.date} • {item.id}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-foreground truncate">{item.description}</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {item.date} • {item.id}
-                    </p>
-                  </div>
-                </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="text-right">
-                    <p className="text-xs font-bold font-mono text-foreground">
-                      ₦{item.amount.toLocaleString()}
-                    </p>
-                    <Badge variant="outline" className="text-[9px] py-0 px-1 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
-                      Paid
-                    </Badge>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right">
+                      <p className="text-xs font-bold font-mono text-foreground">
+                        ₦{item.amount.toLocaleString()}
+                      </p>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "text-[9px] py-0 px-1 border-emerald-500/30",
+                          item.status === "paid" || item.status === "successful"
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-amber-600"
+                        )}
+                      >
+                        {item.status}
+                      </Badge>
+                    </div>
+                    <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
                   </div>
-                  <ChevronRight className="w-4 h-4 text-muted-foreground" />
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
       </div>
@@ -458,7 +515,7 @@ export default function Subscription() {
                 <DialogDescription className="sr-only">Official platform subscription receipt details</DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-3 py-2 text-xs">
+              <div className="space-y-2.5 py-2 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Receipt Number</span>
                   <span className="font-mono font-medium">{selectedInvoice.id}</span>
@@ -474,13 +531,13 @@ export default function Subscription() {
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Status</span>
                   <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-500/30">
-                    Completed
+                    {selectedInvoice.status}
                   </Badge>
                 </div>
 
                 <Separator />
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <span className="font-semibold text-foreground block">Itemized Charges</span>
                   {selectedInvoice.invoice.items.map((item, idx) => (
                     <div key={idx} className="flex justify-between">
@@ -501,7 +558,8 @@ export default function Subscription() {
               <DialogFooter className="pt-2">
                 <Button
                   variant="outline"
-                  className="w-full text-xs rounded-xl"
+                  size="sm"
+                  className="w-full text-xs h-7.5 rounded-lg"
                   onClick={() => {
                     toast.success(`Receipt ${selectedInvoice.id} downloaded!`);
                     setSelectedInvoice(null);
@@ -544,17 +602,34 @@ export default function Subscription() {
                     </span>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Changes will take effect immediately on your account.
+                    Changes take effect in real time once confirmed.
                   </p>
                 </div>
               </div>
 
-              <DialogFooter className="gap-2 sm:gap-0 pt-2">
-                <Button variant="outline" onClick={() => setChangePlanModalOpen(false)}>
+              <DialogFooter className="flex flex-row items-center justify-end gap-2 pt-2 border-t border-border/60">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7.5 text-xs rounded-lg px-3"
+                  onClick={() => setChangePlanModalOpen(false)}
+                >
                   Cancel
                 </Button>
-                <Button className="gradient-blue text-primary-foreground" onClick={handleConfirmPlanChange}>
-                  Confirm Switch
+                <Button
+                  size="sm"
+                  disabled={isChangingPlan}
+                  className="gradient-blue text-primary-foreground font-semibold h-7.5 text-xs rounded-lg px-3 gap-1"
+                  onClick={handleConfirmPlanChange}
+                >
+                  {isChangingPlan ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      <span>Activating...</span>
+                    </>
+                  ) : (
+                    <span>Confirm Switch</span>
+                  )}
                 </Button>
               </DialogFooter>
             </>
