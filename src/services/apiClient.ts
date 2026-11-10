@@ -298,8 +298,31 @@ export const groupsApiService = {
     description?: string;
     category?: string;
     is_private?: boolean;
+    group_type?: "open" | "closed" | "special";
+    cover_image?: string;
+    icon?: string;
+    monthly_dues?: number;
   }) {
     return api.post<{ message: string; group: any }>("/groups", data);
+  },
+
+  async updateGroup(
+    groupId: number | string,
+    data: {
+      name?: string;
+      description?: string;
+      category?: string;
+      cover_image?: string;
+      icon?: string;
+      group_type?: "open" | "closed" | "special";
+      monthly_dues?: number;
+    }
+  ) {
+    return api.put<{ message: string; group: any }>(`/groups/${groupId}`, data);
+  },
+
+  async deleteGroup(groupId: number | string) {
+    return api.delete<{ message: string }>(`/groups/${groupId}`);
   },
 
   async joinGroup(groupId: number | string) {

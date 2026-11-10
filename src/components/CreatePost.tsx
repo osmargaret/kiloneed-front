@@ -324,31 +324,37 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
                 </div>
               )}
 
-              {/* Selected Categories Chips (Only shown when categories are added) */}
+              {/* Selected Categories - Tiny discreet inline links (no bubbles) */}
               {selectedCats.length > 0 && (
-                <div className="px-2 pb-1.5 flex flex-wrap items-center gap-1">
-                  <span className="text-[9px] font-medium text-muted-foreground">
+                <div className="px-2.5 pb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground">
+                  <span className="text-[10px] font-medium text-muted-foreground/80">
                     Categories:
                   </span>
                   {selectedCats.map((cat) => (
                     <span
                       key={cat}
-                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 border border-primary/20 px-1.5 py-0.5 text-[9px] font-semibold text-primary"
+                      className="inline-flex items-center gap-0.5 text-primary hover:text-primary/80 transition-colors"
                     >
-                      {cat}
+                      <span
+                        className="underline underline-offset-2 decoration-primary/40 hover:decoration-primary cursor-pointer"
+                        onClick={() => setCatOpen(true)}
+                      >
+                        {cat}
+                      </span>
                       <button
                         type="button"
                         onClick={() => toggleCategory(cat)}
-                        className="hover:text-destructive"
+                        className="text-muted-foreground hover:text-destructive text-[11px] leading-none px-0.5"
+                        title={`Remove ${cat}`}
                       >
-                        <X className="h-2 w-2" />
+                        ×
                       </button>
                     </span>
                   ))}
                   <button
                     type="button"
                     onClick={() => setCatOpen(true)}
-                    className="text-[9px] font-semibold text-primary hover:underline"
+                    className="text-[10px] font-medium text-primary/80 hover:text-primary hover:underline transition-colors"
                   >
                     + Add
                   </button>

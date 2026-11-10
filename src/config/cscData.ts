@@ -322,3 +322,4 @@ export const formatCSC = (city?: string, state?: string, country?: string): stri
   const parts = [city, state, country].filter(Boolean);
   return parts.length > 0 ? parts.join(", ") : `${DEFAULT_CITY}, ${DEFAULT_STATE}, ${DEFAULT_COUNTRY}`;
 };
+

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api, groupsApiService, walletApiService } from "@/services/apiClient";
 import { MobileLayout } from "@/components/MobileLayout";
 import { Input } from "@/components/ui/input";
@@ -16,7 +16,7 @@ import {
   Search, Plus, Users, Lock, Sparkles, Globe, ChevronLeft, Settings,
   ShoppingBag, Home, UserPlus, UserCheck, UserX, Crown, Shield, User,
   Image as ImageIcon, Wallet, ArrowDownToLine, Check, X, Clock,
-  AlertTriangle, ImagePlus, Send,
+  AlertTriangle, ImagePlus, Send, Loader2, Upload, Camera, Trash2,
 } from "lucide-react";
 import GroupPost, { GroupPostData } from "@/components/GroupPost";
 import GroupMessageModal from "@/components/GroupMessageModal";
@@ -139,6 +139,15 @@ const seedGroupPosts: GroupPostData[] = [
 
 const categories = ["All", "Electronics", "Fashion", "Vehicles", "Real Estate", "Food", "Services", "Health", "Sports"];
 
+const PRESET_BANNERS = [
+  { label: "Tech", url: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=600&h=300&fit=crop" },
+  { label: "Business", url: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&h=300&fit=crop" },
+  { label: "Auto", url: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=600&h=300&fit=crop" },
+  { label: "Fashion", url: "https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=600&h=300&fit=crop" },
+  { label: "Real Estate", url: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?w=600&h=300&fit=crop" },
+  { label: "Food", url: "https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=600&h=300&fit=crop" },
+];
+
 const typeIcon = (type: GroupType) => {
   if (type === "open") return <Globe className="h-3.5 w-3.5" />;
   if (type === "closed") return <Lock className="h-3.5 w-3.5" />;
@@ -169,12 +178,28 @@ const Groups = () => {
   const [groupTab, setGroupTab] = useState("needs");
   const [showCreate, setShowCreate] = useState(false);
 
+  // Create Group State
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newType, setNewType] = useState<GroupType>("open");
   const [newCategory, setNewCategory] = useState("Electronics");
+  const [newImage, setNewImage] = useState("");
   const [newDuesAmount, setNewDuesAmount] = useState("");
   const [newDuesFreq, setNewDuesFreq] = useState("monthly");
+  const [isCreating, setIsCreating] = useState(false);
+  const createImageInputRef = useRef<HTMLInputElement>(null);
+
+  // Group Settings State (when viewing group as admin)
+  const [editTitle, setEditTitle] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editCategory, setEditCategory] = useState("Electronics");
+  const [editType, setEditType] = useState<GroupType>("open");
+  const [editImage, setEditImage] = useState("");
+  const [editDuesAmount, setEditDuesAmount] = useState("");
+  const [editDuesFreq, setEditDuesFreq] = useState("monthly");
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isDeletingGroup, setIsDeletingGroup] = useState(false);
+  const editImageInputRef = useRef<HTMLInputElement>(null);
 
   const [showWithdraw, setShowWithdraw] = useState(false);
   const [withdrawAmount, setWithdrawAmount] = useState("");
@@ -185,7 +210,21 @@ const Groups = () => {
   const [messageModalOpen, setMessageModalOpen] = useState(false);
   const [messageTargetUser, setMessageTargetUser] = useState("");
 
+  // Sync settings state when opening/switching viewGroup
   useEffect(() => {
+    if (viewGroup) {
+      setEditTitle(viewGroup.title);
+      setEditDesc(viewGroup.description || "");
+      setEditCategory(viewGroup.category || "Electronics");
+      setEditType(viewGroup.type || "open");
+      setEditImage(viewGroup.image || "");
+      setEditDuesAmount(viewGroup.dues?.amount ? String(viewGroup.dues.amount) : "");
+      setEditDuesFreq(viewGroup.dues?.frequency || "monthly");
+    }
+  }, [viewGroup]);
+
+  useEffect(() => {
+    const currentUserId = Number(localStorage.getItem("kiloneed_user_id")) || 0;
     groupsApiService
       .getGroups()
       .then((remoteGroups) => {
@@ -196,13 +235,14 @@ const Groups = () => {
             description: rg.description || "",
             image:
               rg.cover_image ||
+              PRESET_BANNERS.find((b) => b.label.toLowerCase().includes((rg.category || "").toLowerCase()))?.url ||
               "https://images.unsplash.com/photo-1519389950473-47ba0277781c?w=600&h=300&fit=crop",
             type: (rg.group_type || (rg.is_private ? "closed" : "open")) as GroupType,
             category: rg.category || "Electronics",
             membersCount: Number(rg.members_count || 1),
             maxMembers: Number(rg.max_members || 1000),
-            isMember: Boolean(rg.is_member ?? true),
-            isAdmin: false,
+            isMember: Boolean(rg.isMember ?? rg.is_member ?? true),
+            isAdmin: Boolean(rg.isAdmin ?? (rg.owner_id && rg.owner_id === currentUserId)),
             isPending: false,
             members: seedMembers,
             dues:
@@ -224,6 +264,23 @@ const Groups = () => {
       })
       .catch(() => {});
   }, []);
+
+  const handleImageFile = (
+    file: File | undefined,
+    onSuccess: (url: string) => void
+  ) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image file must be under 5MB");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      onSuccess(reader.result as string);
+      toast.success("Image selected!");
+    };
+    reader.readAsDataURL(file);
+  };
 
   const filtered = groups.filter((g) => {
     const matchSearch = g.title.toLowerCase().includes(search.toLowerCase()) || g.description.toLowerCase().includes(search.toLowerCase());
@@ -255,24 +312,134 @@ const Groups = () => {
   const handleAcceptInvite = (invId: number) => setInvitations((prev) => prev.filter((i) => i.id !== invId));
   const handleDeclineInvite = (invId: number) => setInvitations((prev) => prev.filter((i) => i.id !== invId));
 
-  const handleCreate = () => {
-    if (!newTitle.trim()) return;
-    const g: Group = {
-      id: Date.now(), title: newTitle, description: newDesc, image: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&h=300&fit=crop",
-      type: newType, category: newCategory, membersCount: 1, maxMembers: 1000, isMember: true, isAdmin: true, isPending: false,
-      members: [{ id: 1, name: "You", avatar: "YO", role: "admin", joinedAt: "Now" }],
-      dues: newType === "special" ? { total: 0, frequency: newDuesFreq, amount: Number(newDuesAmount) || 0, transactions: [] } : undefined,
-    };
-    setGroups((prev) => [g, ...prev]);
-    groupsApiService
-      .createGroup({
-        name: newTitle,
-        description: newDesc,
+  const handleCreate = async () => {
+    if (!newTitle.trim()) {
+      toast.error("Please enter a group title");
+      return;
+    }
+    setIsCreating(true);
+    try {
+      const cover =
+        newImage.trim() ||
+        PRESET_BANNERS.find((b) => b.label.toLowerCase().includes(newCategory.toLowerCase()))?.url ||
+        "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&h=300&fit=crop";
+      const duesAmt = Number(newDuesAmount) || 0;
+
+      const res = await groupsApiService.createGroup({
+        name: newTitle.trim(),
+        description: newDesc.trim() || undefined,
         category: newCategory,
         is_private: newType !== "open",
-      })
-      .catch(() => {});
-    setNewTitle(""); setNewDesc(""); setNewType("open"); setShowCreate(false);
+        group_type: newType,
+        cover_image: cover,
+        monthly_dues: newType === "special" ? duesAmt : 0,
+      });
+
+      const serverGroup = res?.group;
+      const createdId = serverGroup?.id ? Number(serverGroup.id) : Date.now();
+
+      const newGroupObj: Group = {
+        id: createdId,
+        title: serverGroup?.name || newTitle.trim(),
+        description: serverGroup?.description || newDesc.trim(),
+        image: serverGroup?.cover_image || cover,
+        type: newType,
+        category: newCategory,
+        membersCount: 1,
+        maxMembers: 1000,
+        isMember: true,
+        isAdmin: true,
+        isPending: false,
+        members: [{ id: 1, name: "You", avatar: "YO", role: "admin", joinedAt: "Just now" }],
+        dues:
+          newType === "special"
+            ? {
+                total: 0,
+                frequency: newDuesFreq,
+                amount: duesAmt,
+                transactions: [],
+              }
+            : undefined,
+      };
+
+      setGroups((prev) => [newGroupObj, ...prev]);
+      toast.success(`Group "${newGroupObj.title}" created successfully in real time!`);
+      setShowCreate(false);
+      setNewTitle("");
+      setNewDesc("");
+      setNewImage("");
+      setNewType("open");
+      setNewDuesAmount("");
+
+      // Open new group immediately
+      setViewGroup(newGroupObj);
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to create group on server");
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleSaveSettings = async () => {
+    if (!viewGroup) return;
+    if (!editTitle.trim()) {
+      toast.error("Group title cannot be empty");
+      return;
+    }
+    setIsSavingSettings(true);
+    try {
+      const duesAmt = Number(editDuesAmount) || 0;
+      await groupsApiService.updateGroup(viewGroup.id, {
+        name: editTitle.trim(),
+        description: editDesc.trim(),
+        category: editCategory,
+        cover_image: editImage,
+        group_type: editType,
+        monthly_dues: editType === "special" ? duesAmt : 0,
+      });
+
+      const updatedGroup: Group = {
+        ...viewGroup,
+        title: editTitle.trim(),
+        description: editDesc.trim(),
+        category: editCategory,
+        image: editImage || viewGroup.image,
+        type: editType,
+        dues:
+          editType === "special"
+            ? {
+                total: viewGroup.dues?.total || 0,
+                frequency: editDuesFreq,
+                amount: duesAmt,
+                transactions: viewGroup.dues?.transactions || [],
+              }
+            : undefined,
+      };
+
+      setViewGroup(updatedGroup);
+      setGroups((prev) => prev.map((g) => (g.id === viewGroup.id ? updatedGroup : g)));
+      toast.success("Group settings updated in real time!");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update group settings");
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const handleDeleteGroup = async () => {
+    if (!viewGroup) return;
+    if (!window.confirm(`Are you sure you want to permanently delete "${viewGroup.title}"?`)) return;
+    setIsDeletingGroup(true);
+    try {
+      await groupsApiService.deleteGroup(viewGroup.id);
+      setGroups((prev) => prev.filter((g) => g.id !== viewGroup.id));
+      setViewGroup(null);
+      toast.success("Group deleted successfully");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete group");
+    } finally {
+      setIsDeletingGroup(false);
+    }
   };
 
   const handleChangeRole = (groupId: number, memberId: number, newRole: MemberRole) => {
@@ -563,26 +730,214 @@ const Groups = () => {
                   {g.isAdmin && (
                     <TabsContent value="settings" className="mt-4 space-y-4">
                       <Card className="gradient-card border-border">
-                        <CardContent className="p-3 sm:p-4 space-y-4">
-                          <h3 className="text-sm font-semibold text-foreground">Group Settings</h3>
-                          <div>
-                            <label className="text-xs text-muted-foreground mb-1 block">Group Title</label>
-                            <Input defaultValue={g.title} className="bg-secondary border-border" />
-                          </div>
-                          <div>
-                            <label className="text-xs text-muted-foreground mb-1 block">Description</label>
-                            <Textarea defaultValue={g.description} className="bg-secondary border-border resize-none" rows={3} />
-                          </div>
-                          <div>
-                            <label className="text-xs text-muted-foreground mb-1 block">Type</label>
-                            <Badge variant="outline" className={`${typeColor(g.type)} border-current capitalize gap-1`}>
-                              {typeIcon(g.type)} {g.type}
+                        <CardContent className="p-3 sm:p-5 space-y-4">
+                          <div className="flex items-center justify-between border-b border-border/60 pb-3">
+                            <div>
+                              <h3 className="text-sm font-bold text-foreground">Group Settings</h3>
+                              <p className="text-[11px] text-muted-foreground">Manage your group image, branding, guidelines, and access type.</p>
+                            </div>
+                            <Badge variant="outline" className={`${typeColor(editType)} border-current capitalize gap-1 text-[10px]`}>
+                              {typeIcon(editType)} {editType}
                             </Badge>
                           </div>
-                          <div className="flex flex-col sm:flex-row gap-2 pt-2">
-                            <Button className="gradient-blue text-primary-foreground">Save Changes</Button>
-                            <Button variant="destructive" size="sm" className="gap-1">
-                              <AlertTriangle className="h-3.5 w-3.5" /> Delete Group
+
+                          {/* 1. Group Image / Cover Photo */}
+                          <div>
+                            <label className="text-xs font-semibold text-foreground mb-1.5 block">Group Cover Photo</label>
+                            <input
+                              type="file"
+                              ref={editImageInputRef}
+                              accept="image/*"
+                              onChange={(e) => handleImageFile(e.target.files?.[0], setEditImage)}
+                              className="hidden"
+                            />
+                            
+                            <div className="relative h-28 sm:h-36 rounded-xl overflow-hidden border border-border group bg-secondary/40">
+                              <img
+                                src={editImage || g.image}
+                                alt="Group banner"
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-2 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => editImageInputRef.current?.click()}
+                                  className="gradient-blue text-primary-foreground text-xs h-8 px-3 rounded-lg gap-1.5 shadow-xs"
+                                >
+                                  <Camera className="h-3.5 w-3.5" /> Change Photo
+                                </Button>
+                              </div>
+                            </div>
+
+                            {/* Preset Banners */}
+                            <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1">
+                              <span className="text-[10px] text-muted-foreground shrink-0 font-medium">Presets:</span>
+                              {PRESET_BANNERS.map((b) => (
+                                <button
+                                  key={b.label}
+                                  type="button"
+                                  onClick={() => setEditImage(b.url)}
+                                  className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors shrink-0 font-medium ${
+                                    editImage === b.url
+                                      ? "bg-primary text-primary-foreground border-primary"
+                                      : "bg-secondary/60 border-border text-muted-foreground hover:text-foreground"
+                                  }`}
+                                >
+                                  {b.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* 2. Group Title & Category */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="text-xs font-semibold text-foreground mb-1 block">Group Title</label>
+                              <Input
+                                value={editTitle}
+                                onChange={(e) => setEditTitle(e.target.value)}
+                                className="bg-secondary border-border text-xs sm:text-sm h-9"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-xs font-semibold text-foreground mb-1 block">Category</label>
+                              <Select value={editCategory} onValueChange={setEditCategory}>
+                                <SelectTrigger className="bg-secondary border-border text-xs sm:text-sm h-9">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {categories.filter((c) => c !== "All").map((c) => (
+                                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+
+                          {/* 3. Description */}
+                          <div>
+                            <label className="text-xs font-semibold text-foreground mb-1 block">Description & Guidelines</label>
+                            <Textarea
+                              value={editDesc}
+                              onChange={(e) => setEditDesc(e.target.value)}
+                              className="bg-secondary border-border resize-none text-xs sm:text-sm"
+                              rows={3}
+                            />
+                          </div>
+
+                          {/* 4. Group Type Selector */}
+                          <div>
+                            <label className="text-xs font-semibold text-foreground mb-1.5 block">Group Access Type</label>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditType("open")}
+                                className={`p-2.5 rounded-xl border text-left transition-all ${
+                                  editType === "open"
+                                    ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/40"
+                                    : "border-border/80 bg-secondary/30 hover:bg-secondary/60"
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                                  <Globe className="h-3.5 w-3.5 text-primary" />
+                                  <span>Open (Public)</span>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground mt-1">Anyone can discover and join immediately for free.</p>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setEditType("closed")}
+                                className={`p-2.5 rounded-xl border text-left transition-all ${
+                                  editType === "closed"
+                                    ? "border-amber-500 bg-amber-500/10 shadow-xs ring-1 ring-amber-500/40"
+                                    : "border-border/80 bg-secondary/30 hover:bg-secondary/60"
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                                  <Lock className="h-3.5 w-3.5 text-amber-500" />
+                                  <span>Closed (Private)</span>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground mt-1">Requires admin approval or invitation to join.</p>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setEditType("special")}
+                                className={`p-2.5 rounded-xl border text-left transition-all ${
+                                  editType === "special"
+                                    ? "border-emerald-500 bg-emerald-500/10 shadow-xs ring-1 ring-emerald-500/40"
+                                    : "border-border/80 bg-secondary/30 hover:bg-secondary/60"
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                                  <Wallet className="h-3.5 w-3.5 text-emerald-500" />
+                                  <span>Special (With Dues)</span>
+                                </div>
+                                <p className="text-[10px] text-muted-foreground mt-1">Members contribute regular dues to group treasury pool.</p>
+                              </button>
+                            </div>
+
+                            {/* Dues Settings when Special */}
+                            {editType === "special" && (
+                              <div className="grid grid-cols-2 gap-3 mt-3 p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
+                                <div>
+                                  <label className="text-[11px] font-semibold text-foreground mb-1 block">Periodic Dues Amount (₦)</label>
+                                  <Input
+                                    type="number"
+                                    value={editDuesAmount}
+                                    onChange={(e) => setEditDuesAmount(e.target.value)}
+                                    placeholder="5000"
+                                    className="bg-secondary border-border text-xs h-8"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[11px] font-semibold text-foreground mb-1 block">Frequency</label>
+                                  <Select value={editDuesFreq} onValueChange={setEditDuesFreq}>
+                                    <SelectTrigger className="bg-secondary border-border text-xs h-8">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="weekly">Weekly</SelectItem>
+                                      <SelectItem value="monthly">Monthly</SelectItem>
+                                      <SelectItem value="quarterly">Quarterly</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* 5. Action Buttons */}
+                          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border/60">
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={handleDeleteGroup}
+                              disabled={isDeletingGroup || isSavingSettings}
+                              className="w-full sm:w-auto gap-1.5 text-xs h-9 rounded-xl order-2 sm:order-1"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>{isDeletingGroup ? "Deleting Group..." : "Delete Group"}</span>
+                            </Button>
+
+                            <Button
+                              onClick={handleSaveSettings}
+                              disabled={isSavingSettings || isDeletingGroup || !editTitle.trim()}
+                              className="w-full sm:w-auto gradient-blue text-primary-foreground font-semibold text-xs h-9 px-5 rounded-xl gap-1.5 order-1 sm:order-2 shadow-xs"
+                            >
+                              {isSavingSettings ? (
+                                <>
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  <span>Saving in Real Time...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Check className="h-3.5 w-3.5" />
+                                  <span>Save Changes</span>
+                                </>
+                              )}
                             </Button>
                           </div>
                         </CardContent>
@@ -837,25 +1192,99 @@ const Groups = () => {
 
 
       <Dialog open={showCreate} onOpenChange={setShowCreate}>
-        <DialogContent className="gradient-card border-border max-w-[calc(100vw-2rem)]">
+        <DialogContent className="gradient-card border-border w-[calc(100vw-1.5rem)] max-w-lg max-h-[92vh] overflow-y-auto p-4 sm:p-6 rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="font-display">Create Group</DialogTitle>
-            <DialogDescription>Start a new community. Max 1,000 members.</DialogDescription>
+            <DialogTitle className="font-display text-base sm:text-lg">Create Group</DialogTitle>
+            <DialogDescription className="text-xs">Start a new trade, business, or community network (max 1,000 members).</DialogDescription>
           </DialogHeader>
+
           <div className="space-y-4 pt-2">
+            {/* 1. Group Cover Photo / Banner */}
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Group Title</label>
-              <Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g. Lagos Tech Traders" className="bg-secondary border-border" />
+              <label className="text-xs font-semibold text-foreground mb-1.5 block">Group Cover Photo</label>
+              <input
+                type="file"
+                ref={createImageInputRef}
+                accept="image/*"
+                onChange={(e) => handleImageFile(e.target.files?.[0], setNewImage)}
+                className="hidden"
+              />
+
+              {newImage ? (
+                <div className="relative h-28 sm:h-32 rounded-xl overflow-hidden border border-border group bg-secondary/40">
+                  <img src={newImage} alt="Group preview" className="w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-2 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => createImageInputRef.current?.click()}
+                      className="gradient-blue text-primary-foreground text-xs h-7.5 px-3 rounded-lg gap-1.5"
+                    >
+                      <Camera className="h-3.5 w-3.5" /> Change Photo
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => setNewImage("")}
+                      className="text-xs h-7.5 px-2.5 rounded-lg"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onClick={() => createImageInputRef.current?.click()}
+                  className="border border-dashed border-border hover:border-primary/60 rounded-xl p-3 sm:p-4 bg-secondary/30 flex items-center justify-center gap-3 cursor-pointer transition-colors"
+                >
+                  <div className="h-9 w-9 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <ImagePlus className="h-4 w-4" />
+                  </div>
+                  <div className="text-left">
+                    <p className="text-xs font-semibold text-foreground">Upload Group Cover Photo</p>
+                    <p className="text-[10px] text-muted-foreground">Tap to upload from device (PNG, JPG, max 5MB)</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Preset Banners */}
+              <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1">
+                <span className="text-[10px] text-muted-foreground shrink-0 font-medium">Themes:</span>
+                {PRESET_BANNERS.map((b) => (
+                  <button
+                    key={b.label}
+                    type="button"
+                    onClick={() => setNewImage(b.url)}
+                    className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors shrink-0 font-medium ${
+                      newImage === b.url
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-secondary/60 border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {b.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Description</label>
-              <Textarea value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="What is this group about?" className="bg-secondary border-border resize-none" rows={3} />
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <div className="flex-1">
-                <label className="text-xs text-muted-foreground mb-1 block">Category</label>
+
+            {/* 2. Group Title & Category */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-foreground mb-1 block">Group Title</label>
+                <Input
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="e.g. Lagos Tech Traders"
+                  className="bg-secondary border-border text-xs sm:text-sm h-9"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-foreground mb-1 block">Category</label>
                 <Select value={newCategory} onValueChange={setNewCategory}>
-                  <SelectTrigger className="bg-secondary border-border"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="bg-secondary border-border text-xs sm:text-sm h-9">
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     {categories.filter((c) => c !== "All").map((c) => (
                       <SelectItem key={c} value={c}>{c}</SelectItem>
@@ -863,41 +1292,128 @@ const Groups = () => {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex-1">
-                <label className="text-xs text-muted-foreground mb-1 block">Type</label>
-                <Select value={newType} onValueChange={(v) => setNewType(v as GroupType)}>
-                  <SelectTrigger className="bg-secondary border-border"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="open">Open</SelectItem>
-                    <SelectItem value="closed">Closed</SelectItem>
-                    <SelectItem value="special">Special (with dues)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
             </div>
-            {newType === "special" && (
-              <div className="flex flex-col sm:flex-row gap-3">
-                <div className="flex-1">
-                  <label className="text-xs text-muted-foreground mb-1 block">Dues Amount (₦)</label>
-                  <Input type="number" value={newDuesAmount} onChange={(e) => setNewDuesAmount(e.target.value)} placeholder="0" className="bg-secondary border-border" />
-                </div>
-                <div className="flex-1">
-                  <label className="text-xs text-muted-foreground mb-1 block">Frequency</label>
-                  <Select value={newDuesFreq} onValueChange={setNewDuesFreq}>
-                    <SelectTrigger className="bg-secondary border-border"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="quarterly">Quarterly</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
+
+            {/* 3. Description */}
+            <div>
+              <label className="text-xs font-semibold text-foreground mb-1 block">Description & Purpose</label>
+              <Textarea
+                value={newDesc}
+                onChange={(e) => setNewDesc(e.target.value)}
+                placeholder="What is this community about? Share mission, goods traded, and guidelines..."
+                className="bg-secondary border-border resize-none text-xs sm:text-sm"
+                rows={3}
+              />
+            </div>
+
+            {/* 4. Group Access Type */}
+            <div>
+              <label className="text-xs font-semibold text-foreground mb-1.5 block">Group Access Type</label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewType("open")}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    newType === "open"
+                      ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/40"
+                      : "border-border/80 bg-secondary/30 hover:bg-secondary/60"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Globe className="h-3.5 w-3.5 text-primary" />
+                    <span>Open (Public)</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">Anyone can find and join immediately for free.</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setNewType("closed")}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    newType === "closed"
+                      ? "border-amber-500 bg-amber-500/10 shadow-xs ring-1 ring-amber-500/40"
+                      : "border-border/80 bg-secondary/30 hover:bg-secondary/60"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Lock className="h-3.5 w-3.5 text-amber-500" />
+                    <span>Closed (Private)</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">Requires admin approval or invite to join.</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setNewType("special")}
+                  className={`p-2.5 rounded-xl border text-left transition-all ${
+                    newType === "special"
+                      ? "border-emerald-500 bg-emerald-500/10 shadow-xs ring-1 ring-emerald-500/40"
+                      : "border-border/80 bg-secondary/30 hover:bg-secondary/60"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Wallet className="h-3.5 w-3.5 text-emerald-500" />
+                    <span>Special (With Dues)</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">Members contribute regular dues to treasury.</p>
+                </button>
               </div>
-            )}
+
+              {/* Dues Settings if Special */}
+              {newType === "special" && (
+                <div className="grid grid-cols-2 gap-3 mt-3 p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20">
+                  <div>
+                    <label className="text-[11px] font-semibold text-foreground mb-1 block">Periodic Dues (₦)</label>
+                    <Input
+                      type="number"
+                      value={newDuesAmount}
+                      onChange={(e) => setNewDuesAmount(e.target.value)}
+                      placeholder="5000"
+                      className="bg-secondary border-border text-xs h-8"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-foreground mb-1 block">Frequency</label>
+                    <Select value={newDuesFreq} onValueChange={setNewDuesFreq}>
+                      <SelectTrigger className="bg-secondary border-border text-xs h-8">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="weekly">Weekly</SelectItem>
+                        <SelectItem value="monthly">Monthly</SelectItem>
+                        <SelectItem value="quarterly">Quarterly</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          <DialogFooter className="flex-col sm:flex-row gap-2">
-            <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
-            <Button onClick={handleCreate} className="gradient-blue text-primary-foreground">Create Group</Button>
+
+          <DialogFooter className="flex-col sm:flex-row gap-2 pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowCreate(false)}
+              disabled={isCreating}
+              className="rounded-xl text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCreate}
+              disabled={isCreating || !newTitle.trim()}
+              className="gradient-blue text-primary-foreground font-semibold text-xs rounded-xl shadow-xs"
+            >
+              {isCreating ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                  Creating Group in Real Time...
+                </>
+              ) : (
+                "Create Group"
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

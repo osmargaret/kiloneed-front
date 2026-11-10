@@ -898,7 +898,7 @@ export default function Marketplace() {
         sellerAvatar: initialLetters,
         sellerType: newSellerType,
         sellerVerified: true,
-        rating: 5.0,
+        rating: 0.0,
         reviews: 0,
         country: newCountry,
         state: newState,
@@ -1328,18 +1328,23 @@ export default function Marketplace() {
                           <span title="Verified Seller"><ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" /></span>
                         )}
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <Star className="h-3 w-3 fill-primary text-primary" />
-                        <span>{product.rating}</span>
-                        <span className="text-muted-foreground/60 text-[10px]">({product.reviews})</span>
-                      </div>
+                      {product.reviews > 0 ? (
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Star className="h-3 w-3 fill-primary text-primary" />
+                          <span>{product.rating}</span>
+                          <span className="text-muted-foreground/60 text-[10px]">({product.reviews})</span>
+                        </div>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground/80 font-medium">New Seller</span>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                       <div className="flex items-center gap-1 min-w-0 truncate">
                         <MapPin className="h-3 w-3 shrink-0 text-primary/80" />
-                        <span className="truncate">{product.city}</span>
-                        <span className="text-primary font-medium shrink-0">({product.distanceKm} km)</span>
+                        <span className="truncate">
+                          {product.city ? `${product.city}, ${product.state || product.country || "Nigeria"}` : (product.state || "Nigeria")}
+                        </span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0 text-[10px]">
                         <Clock className="h-3 w-3" />
@@ -1402,10 +1407,14 @@ export default function Marketplace() {
                               {product.country || "Nigeria"}
                             </Badge>
                           </span>
-                          <span className="flex items-center gap-1">
-                            <Star className="h-3 w-3 fill-primary text-primary" />
-                            {product.rating} ({product.reviews})
-                          </span>
+                          {product.reviews > 0 ? (
+                            <span className="flex items-center gap-1">
+                              <Star className="h-3 w-3 fill-primary text-primary" />
+                              {product.rating} ({product.reviews})
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground/80 font-medium">New Seller</span>
+                          )}
                         </div>
                       </div>
                     </CardContent>
@@ -2176,11 +2185,15 @@ export default function Marketplace() {
                       <span className="text-[11px] text-muted-foreground">{selectedProduct.sellerType}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                    <Star className="h-3.5 w-3.5 fill-primary text-primary" />
-                    <span>{selectedProduct.rating}</span>
-                    <span className="text-muted-foreground/60 text-[10px]">({selectedProduct.reviews})</span>
-                  </div>
+                  {selectedProduct.reviews > 0 ? (
+                    <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                      <Star className="h-3.5 w-3.5 fill-primary text-primary" />
+                      <span>{selectedProduct.rating}</span>
+                      <span className="text-muted-foreground/60 text-[10px]">({selectedProduct.reviews})</span>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground font-medium">New Seller</span>
+                  )}
                 </div>
 
                 {/* Location Specs */}
