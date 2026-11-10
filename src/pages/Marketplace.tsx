@@ -1218,7 +1218,7 @@ export default function Marketplace() {
                       <div className="flex items-center gap-1 min-w-0">
                         <span className="truncate">{product.seller}</span>
                         {product.sellerVerified && (
-                          <ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" title="Verified Seller" />
+                          <span title="Verified Seller"><ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" /></span>
                         )}
                       </div>
                       <div className="flex shrink-0 items-center gap-1">
@@ -2083,7 +2083,7 @@ export default function Marketplace() {
                       <div className="flex items-center gap-1 font-semibold text-xs text-foreground">
                         {selectedProduct.seller}
                         {selectedProduct.sellerVerified && (
-                          <ShieldCheck className="h-4 w-4 text-primary" title="Verified Seller" />
+                          <span title="Verified Seller"><ShieldCheck className="h-4 w-4 text-primary" /></span>
                         )}
                       </div>
                       <span className="text-[11px] text-muted-foreground">{selectedProduct.sellerType}</span>

@@ -22,6 +22,7 @@ import Messages from "./pages/Messages.tsx";
 import Notifications from "./pages/Notifications.tsx";
 import Bookmarks from "./pages/Bookmarks.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import RequireAuth from "./components/RequireAuth.tsx";
 
 const queryClient = new QueryClient();
 
@@ -41,18 +42,20 @@ const App = () => (
           <Route path="/explore" element={<Index />} />
           <Route path="/marketplace" element={<Marketplace />} />
           <Route path="/groups" element={<Groups />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/ads" element={<Ads />} />
-          <Route path="/subscription" element={<Subscription />} />
-          <Route path="/transactions" element={<Subscription />} />
-          <Route path="/connections" element={<Connections />} />
-          <Route path="/connect" element={<Connections />} />
           <Route path="/market" element={<Marketplace />} />
           <Route path="/profile/:id" element={<PublicProfile />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/messages" element={<Messages />} />
-          <Route path="/notifications" element={<Notifications />} />
-          <Route path="/bookmarks" element={<Bookmarks />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/ads" element={<Ads />} />
+            <Route path="/subscription" element={<Subscription />} />
+            <Route path="/transactions" element={<Subscription />} />
+            <Route path="/connections" element={<Connections />} />
+            <Route path="/connect" element={<Connections />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/messages" element={<Messages />} />
+            <Route path="/notifications" element={<Notifications />} />
+            <Route path="/bookmarks" element={<Bookmarks />} />
+          </Route>
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

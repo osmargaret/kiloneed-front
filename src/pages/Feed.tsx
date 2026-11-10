@@ -170,6 +170,7 @@ export const Feed = () => {
     toast.success("Filters reset to default");
   };
 
+  const scrollToTop = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const scrollToBottom = () => {
     feedBottomRef.current?.scrollIntoView({ behavior: "smooth" });
   };

@@ -13,15 +13,22 @@ const SignUp = () => {
   const [loading, setLoading] = useState(false);
 
   const handleGoogleSignUp = () => {
-    toast.success("Account created with Google!");
-    setTimeout(() => navigate("/feed"), 500);
+    toast.info("Google sign-up is coming soon. Please register with your email.");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const enteredName = name.trim() || "John Doe";
-    const enteredEmail = email.trim() || `user_${Date.now()}@kiloneed.com`;
-    const enteredPass = password || "password123";
+    const enteredName = name.trim();
+    const enteredEmail = email.trim();
+
+    if (!enteredName || !enteredEmail) {
+      toast.error("Enter your name and email address");
+      return;
+    }
+    if (password.length < 8) {
+      toast.error("Password must be at least 8 characters");
+      return;
+    }
 
     setLoading(true);
 
@@ -29,20 +36,16 @@ const SignUp = () => {
       await authService.register({
         name: enteredName,
         email: enteredEmail,
-        password: enteredPass,
+        password,
       });
       toast.success(`Welcome to Kiloneed, ${enteredName}!`);
       navigate("/feed");
-    } catch {
-      localStorage.setItem("kiloneed_user_name", enteredName);
-      localStorage.setItem("kiloneed_user_email", enteredEmail);
-      toast.success(`Welcome to Kiloneed, ${enteredName}!`);
-      navigate("/feed");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to create your account");
     } finally {
       setLoading(false);
     }
   };
-
   return (
     <div className="auth-screen">
       <div className="auth-glow-orb auth-glow-top-right" />

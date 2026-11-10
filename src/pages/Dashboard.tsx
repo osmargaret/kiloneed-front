@@ -60,31 +60,9 @@ function SubscriptionsSection() {
                 className={`w-full text-[10px] sm:text-xs h-7 sm:h-9 ${plan.popular ? "gradient-blue text-primary-foreground" : ""}`}
                 disabled={plan.current}
                 onClick={async () => {
-                  const amount =
-                    plan.name === "Plus"
-                      ? 2500
-                      : plan.name === "Pro"
-                      ? 6000
-                      : plan.name === "Business"
-                      ? 15000
-                      : 0;
-                  toast.loading(`Initializing Paystack checkout for ${plan.name}...`, {
-                    id: "plan-upg",
-                  });
-                  try {
-                    const res = await walletApiService.subscribe({
-                      plan_id: plan.name.toLowerCase(),
-                      plan_name: `${plan.name} Merchant`,
-                      amount,
-                      billing_cycle: "monthly",
-                    });
-                    toast.success(`Subscribed to ${plan.name} Plan!`, { id: "plan-upg" });
-                    if (res?.authorization_url && amount > 0) {
-                      window.open(res.authorization_url, "_blank", "noopener,noreferrer");
-                    }
-                  } catch {
-                    toast.success(`Upgraded to ${plan.name} Plan!`, { id: "plan-upg" });
-                  }
+                  // Plans and prices are defined by the server - choose and pay on the Subscription page.
+                  if (plan.current) return;
+                  window.location.assign("/subscription");
                 }}
               >
                 {plan.current ? "Current" : "Upgrade"}

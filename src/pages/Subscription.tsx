@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { walletApiService } from "@/services/apiClient";
 import { MobileLayout } from "@/components/MobileLayout";
@@ -152,6 +152,32 @@ export default function Subscription() {
   const [currentPlanId, setCurrentPlanId] = useState("premium");
   const [selectedInvoice, setSelectedInvoice] = useState<typeof mockBillingHistory[0] | null>(null);
   const [changePlanModalOpen, setChangePlanModalOpen] = useState(false);
+
+  // Returning from Paystack checkout: confirm the payment with the server.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference") || params.get("trxref");
+    if (!reference) return;
+
+    window.history.replaceState({}, "", window.location.pathname);
+    walletApiService
+      .verifyPaystack(reference)
+      .then((res) => {
+        if (res.paystack_status === "success") {
+          const planName = (res as any)?.transaction?.metadata?.plan_id;
+          if (planName) {
+            setCurrentPlanId(planName);
+            localStorage.setItem("kiloneed_subscription", planName);
+          }
+          toast.success("Payment confirmed. Thank you!");
+        } else if (res.paystack_status === "failed") {
+          toast.error("Payment was not completed.");
+        } else {
+          toast.info("Payment is still processing. We will update your account as soon as it is confirmed.");
+        }
+      })
+      .catch(() => toast.error("Could not confirm your payment. Please check again shortly."));
+  }, []);
   const [targetPlan, setTargetPlan] = useState<typeof SUBSCRIPTION_PLANS[0] | null>(null);
 
   const activePlan = SUBSCRIPTION_PLANS.find((p) => p.id === currentPlanId) || SUBSCRIPTION_PLANS[2];
@@ -167,8 +193,6 @@ export default function Subscription() {
 
   const handleConfirmPlanChange = async () => {
     if (!targetPlan) return;
-    setCurrentPlanId(targetPlan.id);
-    localStorage.setItem("kiloneed_subscription", targetPlan.id);
     const amount =
       billingCycle === "annual" ? targetPlan.annualPrice : targetPlan.monthlyPrice;
     setChangePlanModalOpen(false);
@@ -179,15 +203,19 @@ export default function Subscription() {
         amount,
         billing_cycle: billingCycle,
       });
-      toast.success(`Successfully switched to ${targetPlan.name}!`);
       if (res?.authorization_url && amount > 0) {
-        window.open(res.authorization_url, "_blank", "noopener,noreferrer");
+        // Paid plans only activate once Paystack confirms the payment.
+        toast.info("Redirecting to Paystack to complete your payment...");
+        window.location.href = res.authorization_url;
+        return;
       }
-    } catch {
+      setCurrentPlanId(targetPlan.id);
+      localStorage.setItem("kiloneed_subscription", targetPlan.id);
       toast.success(`Successfully switched to ${targetPlan.name}!`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to change your plan right now");
     }
   };
-
   return (
     <MobileLayout title="Subscription" showBack>
       <div className="max-w-xl mx-auto px-4 py-4 space-y-6 pb-24">

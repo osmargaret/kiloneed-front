@@ -4,6 +4,7 @@ export const API_BASE_URL =
   import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 
 export const TOKEN_KEY = "kiloneed_auth_token";
+export const AUTH_EXPIRED_EVENT = "kiloneed-auth-expired";
 
 export function getAuthToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -45,8 +46,14 @@ async function request<T = any>(
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
+    // A rejected token means the session expired or was revoked - sign the user out.
+    if (response.status === 401 && token && !endpoint.startsWith("/auth/login")) {
+      clearAuthToken();
+      window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+    }
+    const firstFieldError = data?.errors ? (Object.values(data.errors)[0] as string[] | undefined)?.[0] : undefined;
     const errorMsg =
-      data?.message || data?.error || `Request failed with status ${response.status}`;
+      firstFieldError || data?.message || data?.error || `Request failed with status ${response.status}`;
     throw new Error(errorMsg);
   }
 

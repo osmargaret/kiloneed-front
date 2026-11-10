@@ -17,7 +17,18 @@ import {
   Download, Filter, TrendingUp, Wallet
 } from "lucide-react";
 
-const transactions = [
+export interface TransactionItem {
+  id: string;
+  description: string;
+  type: 'subscription' | 'ad' | 'dues' | 'deposit' | 'payment' | 'withdrawal';
+  amount: number;
+  date: string;
+  status: 'completed' | 'pending' | 'failed' | 'successful';
+  method: string;
+  invoice?: { items: { name: string; qty: number; price: number }[]; subtotal: number; tax: number; total: number };
+}
+
+const transactions: TransactionItem[] = [
   { id: "TXN-001", description: "Plus Profile Subscription", type: "subscription" as const, amount: -2500, date: "2026-03-28", status: "completed" as const, method: "Visa •••• 4242", invoice: { items: [{ name: "Plus Plan - Monthly", qty: 1, price: 2500 }], subtotal: 2500, tax: 0, total: 2500 } },
   { id: "TXN-002", description: "Marketplace Featured Ad", type: "ad" as const, amount: -5000, date: "2026-03-25", status: "completed" as const, method: "Visa •••• 4242", invoice: { items: [{ name: "Marketplace Featured - 7 days", qty: 1, price: 5000 }], subtotal: 5000, tax: 0, total: 5000 } },
   { id: "TXN-003", description: "Lagos Tech Buyers - Group Dues", type: "dues" as const, amount: -500, date: "2026-03-20", status: "completed" as const, method: "Visa •••• 4242", invoice: { items: [{ name: "Lagos Tech Buyers - Monthly Dues", qty: 1, price: 500 }], subtotal: 500, tax: 0, total: 500 } },
@@ -34,7 +45,7 @@ const statusStyle: Record<string, string> = {
   failed: "bg-destructive/10 text-destructive border-destructive/30",
 };
 
-function InvoiceDialog({ txn }: { txn: typeof transactions[0] }) {
+function InvoiceDialog({ txn }: { txn: TransactionItem }) {
   return (
     <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
       <DialogHeader>
@@ -77,7 +88,7 @@ function InvoiceDialog({ txn }: { txn: typeof transactions[0] }) {
 
 const Transactions = () => {
   const [typeFilter, setTypeFilter] = useState("all");
-  const [txList, setTxList] = useState(transactions);
+  const [txList, setTxList] = useState<TransactionItem[]>(transactions);
 
   useEffect(() => {
     walletApiService
@@ -146,7 +157,7 @@ const Transactions = () => {
                         type: "subscription" as const,
                         amount: amount,
                         date: new Date().toISOString().slice(0, 10),
-                        status: "completed" as const,
+                        status: "pending" as const,
                         method: "Paystack •••• NGN",
                         invoice: {
                           items: [{ name: "Paystack Wallet Funding", qty: 1, price: amount }],

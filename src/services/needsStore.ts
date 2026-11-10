@@ -1,4 +1,4 @@
-import { Need, NeedChatMessage, Comment } from "@/types/need";
+import { Need, NeedChatMessage, Comment, NeedMedia } from "@/types/need";
 import { needsApiService } from "./apiClient";
 
 const STORAGE_NEEDS = "kiloneed_needs_feed";

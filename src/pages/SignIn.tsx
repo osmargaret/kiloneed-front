@@ -20,30 +20,23 @@ const SignIn = () => {
   const [newPassword, setNewPassword] = useState("");
 
   const handleGoogleSignIn = () => {
-    toast.success("Signed in with Google!");
-    setTimeout(() => navigate("/feed"), 500);
+    toast.info("Google sign-in is coming soon. Please use your email and password.");
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const enteredEmail = email.trim() || "user@kiloneed.com";
-    const enteredPass = password || "password123";
+    if (!email.trim() || !password) {
+      toast.error("Enter your email and password");
+      return;
+    }
     setLoading(true);
 
     try {
-      await authService.login({
-        email: enteredEmail,
-        password: enteredPass,
-      });
-      toast.success(`Welcome back!`);
+      await authService.login({ email: email.trim(), password });
+      toast.success("Welcome back!");
       navigate("/feed");
-    } catch {
-      localStorage.setItem("kiloneed_user_email", enteredEmail);
-      if (!localStorage.getItem("kiloneed_user_name")) {
-        localStorage.setItem("kiloneed_user_name", "John Doe");
-      }
-      toast.success(`Welcome back!`);
-      navigate("/feed");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to sign in");
     } finally {
       setLoading(false);
     }
@@ -51,23 +44,21 @@ const SignIn = () => {
 
   const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    const targetEmail = email.trim() || "user@kiloneed.com";
+    if (!email.trim()) {
+      toast.error("Enter the email address of your account");
+      return;
+    }
     setLoading(true);
     try {
-      const res = await api.post<{ otp_preview?: string }>("/admin/auth/send-otp", {
-        email: targetEmail,
-        purpose: "forgot_password",
+      const res = await api.post<{ otp_preview?: string }>("/auth/forgot-password", {
+        email: email.trim(),
       });
       setOtpSent(true);
-      if (res?.otp_preview) {
-        setOtpPreview(res.otp_preview);
-      }
-      toast.success(`6-digit OTP code sent to ${targetEmail}`);
-    } catch {
-      const fallback = String(Math.floor(100000 + Math.random() * 900000));
-      setOtpSent(true);
-      setOtpPreview(fallback);
-      toast.success(`6-digit OTP code sent to ${targetEmail}`);
+      // otp_preview is only returned by local development servers
+      setOtpPreview(res?.otp_preview ?? null);
+      toast.success(`If an account exists for ${email.trim()}, a 6-digit code has been sent.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Unable to send the reset code");
     } finally {
       setLoading(false);
     }
@@ -76,32 +67,32 @@ const SignIn = () => {
   const handleResetPasswordWithOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!otpCode.trim()) {
-      toast.error("Please enter the 6-digit OTP sent to your email");
+      toast.error("Please enter the 6-digit code sent to your email");
       return;
     }
-    if (newPassword.length < 6) {
-      toast.error("New password must be at least 6 characters");
+    if (newPassword.length < 8) {
+      toast.error("New password must be at least 8 characters");
       return;
     }
-    const targetEmail = email.trim() || "user@kiloneed.com";
     setLoading(true);
     try {
-      await api.post("/admin/auth/reset-password-otp", {
-        email: targetEmail,
+      await api.post("/auth/reset-password", {
+        email: email.trim(),
         otp: otpCode.trim(),
         password: newPassword,
       });
-      toast.success("Password reset successfully! Signing you in...");
+      toast.success("Password reset successfully. Please sign in with your new password.");
       setForgotMode(false);
       setOtpSent(false);
-      navigate("/feed");
-    } catch {
-      toast.error("Invalid or expired OTP code");
+      setOtpCode("");
+      setNewPassword("");
+      setPassword("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Invalid or expired code");
     } finally {
       setLoading(false);
     }
   };
-
   return (
     <div className="auth-screen">
       <div className="auth-glow-orb auth-glow-top-left" />
@@ -255,7 +246,7 @@ const SignIn = () => {
               <input
                 type="password"
                 required
-                placeholder="New Password (min 6 chars)"
+                placeholder="New Password (min 8 chars)"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="auth-input"

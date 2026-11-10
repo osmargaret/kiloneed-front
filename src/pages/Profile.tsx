@@ -92,9 +92,8 @@ export default function Profile() {
       setUser(getInitialUserData());
       setAvatarImage(localStorage.getItem("kiloneed_avatar") || "");
       setCoverImage(localStorage.getItem("kiloneed_cover_image") || "");
-      authService
-        .me()
-        .then((remoteUser) => {
+      authService.getMe()
+        .then((res) => { const remoteUser = res?.user;
           if (remoteUser?.name) {
             setUser((prev) => ({
               ...prev,
