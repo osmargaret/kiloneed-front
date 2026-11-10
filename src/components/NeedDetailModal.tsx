@@ -131,33 +131,33 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
             {need.title || need.text || "Need details and author conversation"}
           </DialogDescription>
           {/* Header */}
-          <div className="p-4 sm:p-5 border-b border-border bg-muted/20 shrink-0">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <Avatar className="h-11 w-11 shrink-0 ring-2 ring-primary/20 shadow-xs">
+          <div className="p-3 sm:p-4 border-b border-border bg-muted/20 shrink-0">
+            <div className="flex items-start justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <Avatar className="h-9 w-9 shrink-0 ring-1 ring-primary/20 shadow-xs">
                   <AvatarImage src={need.avatarUrl} alt={need.author} />
-                  <AvatarFallback className="gradient-blue text-xs font-bold text-primary-foreground">
+                  <AvatarFallback className="gradient-blue text-[11px] font-bold text-primary-foreground">
                     {need.avatar || need.author.slice(0, 2).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-display font-bold text-foreground text-sm sm:text-base">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-display font-bold text-foreground text-xs sm:text-sm">
                       {need.author}
                     </span>
-                    <Badge variant="outline" className={`text-[10px] px-2 py-0 gap-1 font-semibold ${privacyInfo.color}`}>
-                      <PrivacyIcon className="h-2.5 w-2.5" />
+                    <Badge variant="outline" className={`text-[9px] px-1.5 py-0 gap-0.5 font-semibold ${privacyInfo.color}`}>
+                      <PrivacyIcon className="h-2 w-2" />
                       {privacyInfo.label}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5 flex-wrap">
-                    <span className="flex items-center gap-1">
-                      <MapPin className="h-3 w-3 text-primary" />
+                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5 flex-wrap">
+                    <span className="flex items-center gap-0.5">
+                      <MapPin className="h-2.5 w-2.5 text-primary" />
                       {need.location} ({need.distanceKm} km away)
                     </span>
                     <span>·</span>
-                    <span className="flex items-center gap-1 text-primary font-medium">
-                      <Clock className="h-3 w-3" />
+                    <span className="flex items-center gap-0.5 text-primary font-medium">
+                      <Clock className="h-2.5 w-2.5" />
                       {remainingHours > 0 ? `Expires in ${remainingHours}h` : "Expires soon"}
                     </span>
                   </div>
@@ -165,103 +165,81 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
               </div>
             </div>
 
-            {/* ─── Requirement: Analytics (Clicks, Responses, Mentions) ─── */}
-            <div className="grid grid-cols-3 gap-1.5 mt-2.5 pt-2 border-t border-border/60">
-              <div className="p-1.5 px-2 rounded-lg bg-background border border-border/70 flex items-center gap-2">
-                <div className="h-6 w-6 rounded-md bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
-                  <Eye className="h-3 w-3" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-foreground leading-tight">
-                    {need.analytics?.clicks || 1}
-                  </div>
-                  <div className="text-[9px] text-muted-foreground font-medium truncate">
-                    Clicks
-                  </div>
-                </div>
+            {/* ─── Compact Single-Line Analytics Strip ─── */}
+            <div className="flex items-center justify-around py-1 px-2.5 mt-2 rounded-lg bg-background/80 border border-border/60 text-[10px]">
+              <div className="flex items-center gap-1 text-muted-foreground">
+                <Eye className="h-3 w-3 text-blue-500" />
+                <span className="font-bold text-foreground text-[11px]">{need.analytics?.clicks || 1}</span>
+                <span>Clicks</span>
               </div>
-
-              <div className="p-1.5 px-2 rounded-lg bg-background border border-border/70 flex items-center gap-2">
-                <div className="h-6 w-6 rounded-md bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
-                  <MessageCircle className="h-3 w-3" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-foreground leading-tight">
-                    {(need.analytics?.responses || 0) + chats.length}
-                  </div>
-                  <div className="text-[9px] text-muted-foreground font-medium truncate">
-                    Responses
-                  </div>
-                </div>
+              <span className="text-border/80">•</span>
+              <div className="flex items-center gap-1 text-muted-foreground">
+                <MessageCircle className="h-3 w-3 text-emerald-500" />
+                <span className="font-bold text-foreground text-[11px]">{(need.analytics?.responses || 0) + chats.length}</span>
+                <span>Replies</span>
               </div>
-
-              <div className="p-1.5 px-2 rounded-lg bg-background border border-border/70 flex items-center gap-2">
-                <div className="h-6 w-6 rounded-md bg-purple-500/10 text-purple-500 flex items-center justify-center shrink-0">
-                  <AtSign className="h-3 w-3" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-foreground leading-tight">
-                    {need.analytics?.mentions || 0}
-                  </div>
-                  <div className="text-[9px] text-muted-foreground font-medium truncate">
-                    Mentions
-                  </div>
-                </div>
+              <span className="text-border/80">•</span>
+              <div className="flex items-center gap-1 text-muted-foreground">
+                <AtSign className="h-3 w-3 text-purple-500" />
+                <span className="font-bold text-foreground text-[11px]">{need.analytics?.mentions || 0}</span>
+                <span>Mentions</span>
               </div>
             </div>
 
-            {/* Tabs for Details vs Chat */}
-            <div className="flex gap-1.5 mt-2.5">
-              <Button
-                variant={activeTab === "details" ? "default" : "outline"}
-                size="sm"
+            {/* ─── Compact Segmented Tab Menu ─── */}
+            <div className="flex p-0.5 bg-muted/60 rounded-lg border border-border/60 mt-2">
+              <button
+                type="button"
                 onClick={() => setActiveTab("details")}
-                className={`flex-1 h-7 text-[11px] font-semibold rounded-lg ${
-                  activeTab === "details" ? "gradient-blue text-primary-foreground" : ""
+                className={`flex-1 py-1 px-2 rounded-md text-[10px] font-semibold transition-all flex items-center justify-center gap-1 ${
+                  activeTab === "details"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
                 Need Details & Specs
-              </Button>
-              <Button
-                variant={activeTab === "chat" ? "default" : "outline"}
-                size="sm"
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab("chat")}
-                className={`flex-1 h-7 text-[11px] font-semibold rounded-lg gap-1 ${
-                  activeTab === "chat" ? "gradient-blue text-primary-foreground" : ""
+                className={`flex-1 py-1 px-2 rounded-md text-[10px] font-semibold transition-all flex items-center justify-center gap-1 ${
+                  activeTab === "chat"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <MessageCircle className="h-3 w-3" />
+                <MessageCircle className="h-2.5 w-2.5" />
                 Chat with Author ({chats.length})
-              </Button>
+              </button>
             </div>
           </div>
 
           {/* Modal Body */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3">
             {activeTab === "details" ? (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {/* Need Title & Description */}
                 <div>
-                  <h3 className="font-display font-semibold text-sm sm:text-base text-foreground leading-snug">
+                  <h3 className="font-display font-semibold text-xs sm:text-sm text-foreground leading-snug">
                     {need.title || need.text.slice(0, 60)}
                   </h3>
-                  <p className="mt-2 text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed bg-muted/20 p-3 rounded-xl border border-border/60">
+                  <p className="mt-1.5 text-xs text-foreground/90 whitespace-pre-wrap leading-relaxed bg-muted/20 p-2.5 rounded-xl border border-border/60">
                     {need.text}
                   </p>
                 </div>
 
                 {/* Categories & Industry */}
                 <div>
-                  <label className="text-xs font-semibold text-muted-foreground block mb-1.5">
+                  <label className="text-[10px] font-semibold text-muted-foreground block mb-1">
                     Industry & Categories
                   </label>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {need.categories.map((cat) => (
                       <span
                         key={cat}
-                        className="inline-flex items-center gap-1 rounded-lg bg-primary/10 text-primary px-2.5 py-1 text-xs font-semibold border border-primary/20"
+                        className="inline-flex items-center gap-1 rounded-md bg-primary/10 text-primary px-2 py-0.5 text-[10px] font-semibold border border-primary/20"
                       >
-                        <Sparkles className="h-3 w-3" />
+                        <Sparkles className="h-2.5 w-2.5" />
                         {cat}
                       </span>
                     ))}
@@ -271,10 +249,10 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                 {/* Media Section (Images, Videos, Documents) */}
                 {need.media.length > 0 && (
                   <div>
-                    <label className="text-xs font-semibold text-muted-foreground block mb-2">
+                    <label className="text-[10px] font-semibold text-muted-foreground block mb-1.5">
                       Attached Media & Documents ({need.media.length})
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {need.media.map((m, idx) => {
                         if (m.type === "image") {
                           return (
@@ -285,10 +263,10 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                               <img
                                 src={m.url}
                                 alt={m.alt || "Need media image"}
-                                className="w-full h-44 object-cover group-hover:scale-105 transition-transform duration-300"
+                                className="w-full h-36 object-cover group-hover:scale-105 transition-transform duration-300"
                               />
                               {m.alt && (
-                                <div className="p-2 text-[11px] text-muted-foreground bg-background/95 border-t border-border">
+                                <div className="p-1.5 text-[10px] text-muted-foreground bg-background/95 border-t border-border">
                                   <span className="font-semibold text-foreground">Alt: </span>
                                   {m.alt}
                                 </div>
@@ -298,8 +276,8 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                         } else if (m.type === "video") {
                           return (
                             <div key={idx} className="rounded-xl overflow-hidden border border-border bg-black">
-                              <video src={m.url} controls className="w-full h-44 object-cover" />
-                              <div className="p-2 text-[11px] text-white bg-black/80">
+                              <video src={m.url} controls className="w-full h-36 object-cover" />
+                              <div className="p-1.5 text-[10px] text-white bg-black/80">
                                 {m.name || "Video Attachment"}
                               </div>
                             </div>
@@ -309,17 +287,17 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                           return (
                             <div
                               key={idx}
-                              className="p-3 rounded-xl border border-border bg-muted/30 flex items-center justify-between gap-3"
+                              className="p-2.5 rounded-xl border border-border bg-muted/30 flex items-center justify-between gap-2.5"
                             >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                                  <FileText className="h-4 w-4" />
+                              <div className="flex items-center gap-2 min-w-0">
+                                <div className="h-7 w-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                  <FileText className="h-3.5 w-3.5" />
                                 </div>
                                 <div className="min-w-0">
                                   <p className="text-xs font-semibold text-foreground truncate">
                                     {m.name || "Attached Document.pdf"}
                                   </p>
-                                  <p className="text-[10px] text-muted-foreground">
+                                  <p className="text-[9px] text-muted-foreground">
                                     {m.size || "1.2 MB"} · Document
                                   </p>
                                 </div>
@@ -328,7 +306,7 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                                 size="sm"
                                 variant="outline"
                                 onClick={() => toast.info(`Viewing ${m.name || "document"}`)}
-                                className="h-7 text-xs px-2.5 rounded-lg shrink-0 gap-1"
+                                className="h-6.5 text-[10px] px-2 rounded-lg shrink-0 gap-1"
                               >
                                 <Download className="h-3 w-3" />
                                 View
@@ -342,7 +320,7 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                 )}
 
                 {/* Expiry & Geofence Details */}
-                <div className="p-3 rounded-xl bg-muted/40 border border-border/80 text-xs space-y-1.5 text-muted-foreground">
+                <div className="p-2.5 rounded-xl bg-muted/40 border border-border/80 text-[11px] space-y-1 text-muted-foreground">
                   <div className="flex justify-between">
                     <span>Distance from you:</span>
                     <span className="font-semibold text-foreground">
@@ -365,22 +343,15 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
               </div>
             ) : (
               /* ─── Requirement: User's chat with the author of the need ─── */
-              <div className="flex flex-col h-full min-h-[300px]">
-                <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-xs text-primary mb-3 flex items-center gap-2">
-                  <MessageCircle className="h-4 w-4 shrink-0" />
-                  <span>
-                    Direct communication with <strong>@{need.author}</strong> regarding this need.
-                  </span>
-                </div>
-
+              <div className="flex flex-col h-full min-h-[260px]">
                 {/* Chat History */}
-                <div className="flex-1 space-y-2.5 overflow-y-auto pr-1">
+                <div className="flex-1 space-y-2 overflow-y-auto pr-1">
                   {chats.length === 0 ? (
-                    <div className="text-center py-10 text-muted-foreground space-y-2">
-                      <MessageCircle className="h-8 w-8 mx-auto text-muted-foreground/30" />
-                      <p className="text-xs">No messages yet with @{need.author}.</p>
-                      <p className="text-[11px] text-muted-foreground/80">
-                        Type a message below to attend to this need or ask for details.
+                    <div className="text-center py-8 text-muted-foreground space-y-1.5">
+                      <MessageCircle className="h-7 w-7 mx-auto text-muted-foreground/30" />
+                      <p className="text-xs font-medium text-foreground">No messages yet with @{need.author}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        Send a message below to respond to this need.
                       </p>
                     </div>
                   ) : (
@@ -389,13 +360,13 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                         key={c.id}
                         className={`flex flex-col ${c.isMine ? "items-end" : "items-start"}`}
                       >
-                        <div className="flex items-center gap-1.5 mb-0.5 text-[10px] text-muted-foreground">
+                        <div className="flex items-center gap-1 mb-0.5 text-[9px] text-muted-foreground">
                           <span className="font-semibold text-foreground/80">{c.sender}</span>
                           <span>·</span>
                           <span>{c.time}</span>
                         </div>
                         <div
-                          className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                          className={`max-w-[85%] rounded-xl px-3 py-1.5 text-xs leading-relaxed ${
                             c.isMine
                               ? "gradient-blue text-primary-foreground rounded-br-xs"
                               : "bg-secondary text-foreground rounded-bl-xs border border-border/80"
@@ -409,95 +380,124 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
                 </div>
 
                 {/* Quick Presets */}
-                <div className="flex items-center gap-1.5 py-2 overflow-x-auto scrollbar-none">
+                <div className="flex items-center gap-1 py-1.5 overflow-x-auto scrollbar-none">
                   {[
-                    "I can attend to this need",
                     "Is your budget negotiable?",
                     "Available for delivery today",
+                    "I can attend to this need",
                   ].map((preset) => (
                     <button
                       key={preset}
                       onClick={() => setChatMessage(preset)}
-                      className="text-[10px] bg-muted hover:bg-muted/80 text-foreground px-2.5 py-1 rounded-full whitespace-nowrap shrink-0 border border-border"
+                      className="text-[9px] bg-muted/60 hover:bg-muted text-foreground/90 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 border border-border/60 transition-colors"
                     >
                       {preset}
                     </button>
                   ))}
                 </div>
 
-                {/* Message Input */}
-                <div className="flex items-center gap-2 pt-2 border-t border-border">
+                {/* Message Input & Action Controls Combined in One Clean Row */}
+                <div className="flex items-center gap-1 pt-1.5 border-t border-border">
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleToggleBookmark}
+                      title={isSaved ? "Saved" : "Bookmark"}
+                      className={`h-7.5 w-7.5 rounded-lg flex items-center justify-center border transition-colors ${
+                        isSaved ? "bg-primary/10 text-primary border-primary/30" : "bg-muted/40 border-border text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <Bookmark className={`h-3 w-3 ${isSaved ? "fill-primary" : ""}`} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRepost}
+                      title="Repost need"
+                      className="h-7.5 w-7.5 rounded-lg flex items-center justify-center border bg-muted/40 border-border text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      <Repeat2 className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMentionOpen(true)}
+                      title="Mention peer"
+                      className="h-7.5 w-7.5 rounded-lg flex items-center justify-center border bg-muted/40 border-border text-primary hover:bg-primary/10 transition-colors"
+                    >
+                      <AtSign className="h-3 w-3" />
+                    </button>
+                  </div>
+
                   <Input
                     value={chatMessage}
                     onChange={(e) => setChatMessage(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && handleSendMessage()}
-                    placeholder={`Message @${need.author} about this need...`}
-                    className="flex-1 h-9 text-xs rounded-xl bg-background border-border"
+                    placeholder={`Message @${need.author}...`}
+                    className="flex-1 h-7.5 text-xs rounded-lg bg-background border-border"
                   />
                   <Button
                     size="sm"
                     onClick={handleSendMessage}
                     disabled={!chatMessage.trim()}
-                    className="gradient-blue text-primary-foreground h-9 px-3 rounded-xl gap-1 text-xs font-bold shrink-0"
+                    className="gradient-blue text-primary-foreground h-7.5 px-2.5 rounded-lg gap-1 text-[11px] font-semibold shrink-0"
                   >
-                    <Send className="h-3.5 w-3.5" />
-                    Send
+                    <Send className="h-3 w-3" />
+                    <span>Send</span>
                   </Button>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Footer Action Buttons */}
-          <div className="p-2.5 sm:p-3 border-t border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={handleToggleBookmark}
-                title={isSaved ? "Remove from bookmarks" : "Save to bookmarks"}
-                className={`h-7.5 w-7.5 rounded-lg border-border/80 ${
-                  isSaved ? "bg-primary/10 text-primary border-primary/30" : "hover:bg-muted"
-                }`}
-              >
-                <Bookmark className={`h-3.5 w-3.5 ${isSaved ? "fill-primary" : ""}`} />
-                <span className="sr-only">Bookmark</span>
-              </Button>
+          {/* Footer Action Buttons (Only shown on Details tab) */}
+          {activeTab === "details" && (
+            <div className="p-2 sm:p-2.5 border-t border-border bg-muted/20 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleToggleBookmark}
+                  title={isSaved ? "Remove from bookmarks" : "Save to bookmarks"}
+                  className={`h-7 w-7 rounded-lg border-border/80 ${
+                    isSaved ? "bg-primary/10 text-primary border-primary/30" : "hover:bg-muted"
+                  }`}
+                >
+                  <Bookmark className={`h-3 w-3 ${isSaved ? "fill-primary" : ""}`} />
+                  <span className="sr-only">Bookmark</span>
+                </Button>
 
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={handleRepost}
-                title="Repost need"
-                className="h-7.5 w-7.5 rounded-lg border-border/80 hover:bg-muted"
-              >
-                <Repeat2 className="h-3.5 w-3.5" />
-                <span className="sr-only">Repost</span>
-              </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={handleRepost}
+                  title="Repost need"
+                  className="h-7 w-7 rounded-lg border-border/80 hover:bg-muted"
+                >
+                  <Repeat2 className="h-3 w-3" />
+                  <span className="sr-only">Repost</span>
+                </Button>
 
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => setMentionOpen(true)}
-                title="Mention peer"
-                className="h-7.5 w-7.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10"
-              >
-                <AtSign className="h-3.5 w-3.5" />
-                <span className="sr-only">Mention Peer</span>
-              </Button>
-            </div>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setMentionOpen(true)}
+                  title="Mention peer"
+                  className="h-7 w-7 rounded-lg border-primary/30 text-primary hover:bg-primary/10"
+                >
+                  <AtSign className="h-3 w-3" />
+                  <span className="sr-only">Mention Peer</span>
+                </Button>
+              </div>
 
-            {activeTab === "details" && (
               <Button
                 size="sm"
                 onClick={() => setActiveTab("chat")}
-                className="gradient-blue text-primary-foreground h-7.5 px-3 text-[11px] font-semibold rounded-lg gap-1.5 shadow-xs"
+                className="gradient-blue text-primary-foreground h-7 px-3 text-[10px] font-semibold rounded-lg gap-1 shadow-xs"
               >
-                <MessageCircle className="h-3 w-3" />
-                <span>Respond Now</span>
+                <MessageCircle className="h-2.5 w-2.5" />
+                <span>Respond to Author</span>
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
