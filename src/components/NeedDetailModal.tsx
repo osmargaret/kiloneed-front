@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -130,6 +131,12 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="w-[calc(100vw-1.5rem)] max-w-xl max-h-[90vh] p-0 overflow-hidden rounded-2xl border-border bg-card flex flex-col">
+          <DialogTitle className="sr-only">
+            {need.author}'s Need
+          </DialogTitle>
+          <DialogDescription className="sr-only">
+            {need.title || need.text || "Need details and author conversation"}
+          </DialogDescription>
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-border bg-muted/20 shrink-0">
             <div className="flex items-start justify-between gap-3">

@@ -24,6 +24,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -472,10 +473,10 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
         <DialogContent className="w-[calc(100vw-2rem)] max-w-md rounded-2xl p-5">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">Select Need Categories</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              You can select multiple industries & categories to help relevant people discover your need.
+            </DialogDescription>
           </DialogHeader>
-          <p className="text-xs text-muted-foreground">
-            You can select multiple industries & categories to help relevant people discover your need.
-          </p>
 
           <div className="grid grid-cols-2 gap-2 py-3">
             {CATEGORIES.map((cat) => {
@@ -515,10 +516,10 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
               <Clock className="h-4 w-4 text-primary" />
               Choose Expiry Day & Time
             </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Needs automatically expire and stop showing in feeds once the expiry window is reached. Default is 24 hours.
+            </DialogDescription>
           </DialogHeader>
-          <p className="text-xs text-muted-foreground">
-            Needs automatically expire and stop showing in feeds once the expiry window is reached. Default is 24 hours.
-          </p>
 
           {/* Quick presets */}
           <div className="space-y-2 py-3">
@@ -605,10 +606,10 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
         <DialogContent className="w-[calc(100vw-2rem)] max-w-sm rounded-2xl p-5">
           <DialogHeader>
             <DialogTitle className="text-base font-bold">Image Alt Description</DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Describe what's in the image. This text is used when users search for needs using keywords!
+            </DialogDescription>
           </DialogHeader>
-          <p className="text-xs text-muted-foreground">
-            Describe what's in the image. This text is used when users search for needs using keywords!
-          </p>
           <Input
             value={altTextDraft}
             onChange={(e) => setAltTextDraft(e.target.value)}

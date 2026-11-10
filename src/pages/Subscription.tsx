@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
@@ -454,6 +455,7 @@ export default function Subscription() {
                   <Crown className="w-4 h-4 text-primary" />
                   Official Platform Receipt
                 </DialogTitle>
+                <DialogDescription className="sr-only">Official platform subscription receipt details</DialogDescription>
               </DialogHeader>
 
               <div className="space-y-3 py-2 text-xs">
@@ -524,6 +526,7 @@ export default function Subscription() {
                   <Sparkles className="w-5 h-5 text-primary" />
                   Switch to {targetPlan.name}
                 </DialogTitle>
+                <DialogDescription className="sr-only">Confirm subscription plan switch</DialogDescription>
               </DialogHeader>
 
               <div className="space-y-3 py-2 text-xs text-muted-foreground">

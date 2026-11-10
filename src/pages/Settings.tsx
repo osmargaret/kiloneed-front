@@ -807,6 +807,9 @@ export default function Settings() {
               <FileText className="h-5 w-5 text-primary" />
               {legalModalOpen === "terms" ? "Terms of Service" : "Privacy Policy"}
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Kiloneed legal policies and guidelines
+            </DialogDescription>
           </DialogHeader>
 
           <div className="text-xs text-muted-foreground space-y-2.5 max-h-60 overflow-y-auto pr-1">

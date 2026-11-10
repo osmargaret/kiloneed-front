@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger
 } from "@/components/ui/dialog";
 import {
   Image, Video, SlidersHorizontal, ShoppingBag, Star, MessageSquare,
@@ -52,6 +52,7 @@ function AdDetailDialog({ ad, onTogglePause }: { ad: typeof sampleAds[0]; onTogg
     <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
       <DialogHeader>
         <DialogTitle className="text-base">{ad.title}</DialogTitle>
+        <DialogDescription className="sr-only">Ad campaign details and performance analytics</DialogDescription>
       </DialogHeader>
       <img src={ad.image} alt={ad.title} className="w-full h-32 sm:h-40 object-cover rounded-lg" />
       <div className="grid grid-cols-2 gap-2 sm:gap-3">

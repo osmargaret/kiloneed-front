@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger
 } from "@/components/ui/dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
@@ -51,7 +51,7 @@ function InvoiceDialog({ txn }: { txn: TransactionItem }) {
       <DialogHeader>
         <DialogTitle className="text-sm sm:text-base flex items-center gap-2">
           <Receipt className="h-4 w-4 text-primary" /> {txn.id}
-        </DialogTitle>
+        </DialogTitle><DialogDescription className="sr-only">Invoice details</DialogDescription>
       </DialogHeader>
       <div className="space-y-3 sm:space-y-4">
         <div className="flex justify-between text-xs sm:text-sm">
