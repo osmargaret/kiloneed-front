@@ -2,6 +2,8 @@ import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { authService } from "@/services/authService";
+import { needsStore } from "@/services/needsStore";
+import { productsApiService, connectionsApiService, groupsApiService } from "@/services/apiClient";
 import { MobileLayout } from "@/components/MobileLayout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,56 +18,25 @@ import {
   Plus, Sparkles, Trash2, ChevronLeft, ChevronRight
 } from "lucide-react";
 
-// Mock user data fetched fresh from localStorage
+// User profile data fetched fresh from localStorage
 const getInitialUserData = () => ({
-  name: localStorage.getItem("kiloneed_user_name") || "John Doe",
-  initials: (localStorage.getItem("kiloneed_user_name") || "John Doe").slice(0, 2).toUpperCase(),
+  name: localStorage.getItem("kiloneed_user_name") || "Your Store",
+  initials: (localStorage.getItem("kiloneed_user_name") || "YS").slice(0, 2).toUpperCase(),
   headline: localStorage.getItem("kiloneed_headline") || "Electronics & Tech Merchant",
   location: localStorage.getItem("kiloneed_location") || "Lagos, Nigeria",
   category: "Electronics",
-  subscription: "Premium",
-  subscriptionExpiry: "Dec 2026",
-  recommendations: 87,
-  mentions: 34,
-  connectionsCount: 12,
-  profileLink: "kiloneed.com/johndoe",
+  subscription: "Free",
+  subscriptionExpiry: "Active",
+  recommendations: 0,
+  mentions: 0,
+  connectionsCount: 0,
+  profileLink: "kiloneed.com/profile",
 });
-
-const mockNeeds = [
-  { id: 1, text: "Looking for wholesale laptop chargers, USB-C compatible.", date: "3 hours ago", reactions: 12 },
-  { id: 2, text: "Need 200 units of screen protectors for iPhone 15 series.", date: "1 day ago", reactions: 8 },
-  { id: 3, text: "Searching for a reliable logistics partner within Lagos.", date: "3 days ago", reactions: 22 },
-];
-
-const mockCommodities = [
-  { id: 1, name: "USB-C Charger 65W Fast Charge", price: "₦8,500", stock: 150, image: "⚡" },
-  { id: 2, name: "LED Panel 60x60 Ultra Bright", price: "₦12,500", stock: 45, image: "💡" },
-  { id: 3, name: "Braided HDMI Cable 2.1 (2m)", price: "₦2,200", stock: 300, image: "🔌" },
-];
-
-const mockConnections = [
-  { id: 1, name: "Adaeze Okafor", avatar: "AO", mutual: 12, role: "Supplier" },
-  { id: 2, name: "Emeka Nwosu", avatar: "EN", mutual: 15, role: "Retailer" },
-  { id: 3, name: "Halima Sani", avatar: "HS", mutual: 9, role: "Logistics" },
-];
-
-const mockGroups = [
-  { id: 1, name: "Lagos Electronics Traders", members: 340, role: "Admin" },
-  { id: 2, name: "Bulk Importers Network", members: 128, role: "Member" },
-];
 
 const subscriptionTiers = [
   { name: "Free", price: "₦0/mo", features: ["1 Profile", "Basic needs posting", "5 groups"] },
   { name: "Premium", price: "₦5,000/mo", features: ["3 Profiles", "Priority visibility", "50 groups", "Ad discounts"] },
   { name: "Business", price: "₦15,000/mo", features: ["10 Profiles", "Featured placement", "Unlimited groups", "Analytics"] },
-];
-
-const TAB_ITEMS = [
-  { id: "needs", label: `Needs (${mockNeeds.length})`, icon: null },
-  { id: "commodities", label: `Items (${mockCommodities.length})`, icon: ShoppingBag },
-  { id: "connections", label: `Connections`, icon: Users },
-  { id: "groups", label: `Groups`, icon: UsersRound },
-  { id: "plans", label: `Plans`, icon: Crown },
 ];
 
 export default function Profile() {
@@ -78,6 +49,12 @@ export default function Profile() {
   const [user, setUser] = useState(getInitialUserData);
   const [activeTab, setActiveTab] = useState("needs");
   const tabKeys = ["needs", "commodities", "connections", "groups", "plans"];
+
+  // Real user data collections
+  const [userNeeds, setUserNeeds] = useState<any[]>([]);
+  const [userCommodities, setUserCommodities] = useState<any[]>([]);
+  const [userConnections, setUserConnections] = useState<any[]>([]);
+  const [userGroups, setUserGroups] = useState<any[]>([]);
 
   const [avatarImage, setAvatarImage] = useState<string>(() => {
     return localStorage.getItem("kiloneed_avatar") || "";
@@ -113,6 +90,42 @@ export default function Profile() {
       window.removeEventListener("storage", syncUserData);
     };
   }, []);
+
+  // Fetch real user needs, commodities, connections, and groups
+  useEffect(() => {
+    const rawNeeds = needsStore.getRawNeeds();
+    const myNeeds = rawNeeds.filter((n) => n.author === user.name || n.distanceKm === 0);
+    setUserNeeds(myNeeds);
+
+    productsApiService.getProducts()
+      .then((res: any) => {
+        if (Array.isArray(res)) setUserCommodities(res);
+      })
+      .catch(() => {});
+
+    connectionsApiService.getConnections()
+      .then((res: any) => {
+        if (Array.isArray(res)) {
+          setUserConnections(res);
+          setUser((prev) => ({ ...prev, connectionsCount: res.length }));
+        }
+      })
+      .catch(() => {});
+
+    groupsApiService.getMyGroups()
+      .then((res: any) => {
+        if (Array.isArray(res)) setUserGroups(res);
+      })
+      .catch(() => {});
+  }, [user.name]);
+
+  const tabItems = [
+    { id: "needs", label: `Needs (${userNeeds.length})`, icon: null },
+    { id: "commodities", label: `Items (${userCommodities.length})`, icon: ShoppingBag },
+    { id: "connections", label: `Connections (${userConnections.length})`, icon: Users },
+    { id: "groups", label: `Groups (${userGroups.length})`, icon: UsersRound },
+    { id: "plans", label: `Plans`, icon: Crown },
+  ];
 
   // Smoothly scroll active tab pill into view when tab changes
   useEffect(() => {
@@ -429,7 +442,7 @@ export default function Profile() {
                 className="overflow-x-auto touch-pan-x no-scrollbar flex items-center gap-1.5 pb-1 select-none cursor-grab active:cursor-grabbing scroll-smooth"
               >
                 <TabsList className="inline-flex h-7 items-center gap-1 bg-transparent p-0 shrink-0">
-                  {TAB_ITEMS.map((tab) => {
+                  {tabItems.map((tab) => {
                     const Icon = tab.icon;
                     return (
                       <TabsTrigger
@@ -480,21 +493,34 @@ export default function Profile() {
                     <Plus className="h-3 w-3" /> Post Need
                   </Button>
                 </div>
-                {mockNeeds.map((n, i) => (
-                  <motion.div key={n.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-                    <Card className="hover:border-primary/40 transition-colors bg-card/80 border-border/70">
-                      <CardContent className="p-3">
-                        <p className="text-xs sm:text-sm text-foreground font-medium leading-relaxed">{n.text}</p>
-                        <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/40 text-[11px] text-muted-foreground">
-                          <span>{n.date}</span>
-                          <span className="flex items-center gap-1 font-semibold text-foreground">
-                            <ThumbsUp className="h-3 w-3 text-primary" /> {n.reactions}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                ))}
+                {userNeeds.length === 0 ? (
+                  <div className="text-center py-8 px-4 rounded-xl border border-dashed border-border/80 bg-card/40">
+                    <p className="text-xs text-muted-foreground">You haven't posted any needs yet.</p>
+                    <Button
+                      size="sm"
+                      onClick={() => navigate("/feed")}
+                      className="mt-2.5 text-xs rounded-lg gradient-blue text-primary-foreground"
+                    >
+                      Post your first need
+                    </Button>
+                  </div>
+                ) : (
+                  userNeeds.map((n, i) => (
+                    <motion.div key={n.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+                      <Card className="hover:border-primary/40 transition-colors bg-card/80 border-border/70">
+                        <CardContent className="p-3">
+                          <p className="text-xs sm:text-sm text-foreground font-medium leading-relaxed">{n.text}</p>
+                          <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/40 text-[11px] text-muted-foreground">
+                            <span>{n.postedAt || "Recently"}</span>
+                            <span className="flex items-center gap-1 font-semibold text-foreground">
+                              <ThumbsUp className="h-3 w-3 text-primary" /> {n.saves || 0}
+                            </span>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  ))
+                )}
               </TabsContent>
 
               {/* ─ Commodities / Items Tab ─ */}
@@ -510,26 +536,39 @@ export default function Profile() {
                     <Plus className="h-3 w-3" /> Add Item
                   </Button>
                 </div>
-                <div className="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
-                  {mockCommodities.map((c, i) => (
-                    <motion.div key={c.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-                      <Card className="hover:border-primary/40 transition-colors bg-card/80 border-border/70">
-                        <CardContent className="p-3 flex items-center gap-3">
-                          <div className="h-12 w-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-xl shrink-0">
-                            {c.image}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-foreground text-xs line-clamp-1">{c.name}</p>
-                            <div className="flex items-center justify-between mt-1">
-                              <span className="text-xs font-bold text-primary">{c.price}</span>
-                              <Badge variant="secondary" className="text-[10px] h-4 px-1.5">{c.stock} in stock</Badge>
+                {userCommodities.length === 0 ? (
+                  <div className="text-center py-8 px-4 rounded-xl border border-dashed border-border/80 bg-card/40">
+                    <p className="text-xs text-muted-foreground">No marketplace items listed yet.</p>
+                    <Button
+                      size="sm"
+                      onClick={() => navigate("/marketplace?action=sell", { state: { openSell: true } })}
+                      className="mt-2.5 text-xs rounded-lg gradient-blue text-primary-foreground"
+                    >
+                      List an item for sale
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid gap-2.5 grid-cols-1 sm:grid-cols-2">
+                    {userCommodities.map((c, i) => (
+                      <motion.div key={c.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+                        <Card className="hover:border-primary/40 transition-colors bg-card/80 border-border/70">
+                          <CardContent className="p-3 flex items-center gap-3">
+                            <div className="h-12 w-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-xl shrink-0 overflow-hidden">
+                              {c.image ? <img src={c.image} alt={c.title} className="h-full w-full object-cover" /> : "📦"}
                             </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </motion.div>
-                  ))}
-                </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-semibold text-foreground text-xs line-clamp-1">{c.title || c.name}</p>
+                              <div className="flex items-center justify-between mt-1">
+                                <span className="text-xs font-bold text-primary">₦{Number(c.price || 0).toLocaleString()}</span>
+                                <Badge variant="secondary" className="text-[10px] h-4 px-1.5">{c.condition || "Available"}</Badge>
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
               </TabsContent>
 
               {/* ─ Connections Tab ─ */}
@@ -543,30 +582,46 @@ export default function Profile() {
                     View All
                   </button>
                 </div>
-                {mockConnections.map((c) => (
-                  <Card key={c.id} className="bg-card/80 border-border/70 hover:border-primary/30 transition-colors">
-                    <CardContent className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-2.5">
-                        <Avatar className="h-9 w-9 rounded-full">
-                          <AvatarFallback className="bg-primary/20 text-primary text-xs font-bold">{c.avatar}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-semibold text-foreground text-xs">{c.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{c.role} · {c.mutual} mutual</p>
+                {userConnections.length === 0 ? (
+                  <div className="text-center py-8 px-4 rounded-xl border border-dashed border-border/80 bg-card/40">
+                    <p className="text-xs text-muted-foreground">No peer connections yet.</p>
+                    <Button
+                      size="sm"
+                      onClick={() => navigate("/connections")}
+                      className="mt-2.5 text-xs rounded-lg gradient-blue text-primary-foreground"
+                    >
+                      Find connections
+                    </Button>
+                  </div>
+                ) : (
+                  userConnections.map((c) => (
+                    <Card key={c.id} className="bg-card/80 border-border/70 hover:border-primary/30 transition-colors">
+                      <CardContent className="flex items-center justify-between p-3">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar className="h-9 w-9 rounded-full">
+                            <AvatarImage src={c.avatar} />
+                            <AvatarFallback className="bg-primary/20 text-primary text-xs font-bold">
+                              {c.name?.slice(0, 2).toUpperCase() || "US"}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-semibold text-foreground text-xs">{c.name}</p>
+                            <p className="text-[10px] text-muted-foreground">{c.company || c.industry || "Merchant"}</p>
+                          </div>
                         </div>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 w-7 p-0 rounded-full"
-                        onClick={() => navigate("/messages")}
-                        title="Message"
-                      >
-                        <MessageCircle className="h-3.5 w-3.5 text-muted-foreground" />
-                      </Button>
-                    </CardContent>
-                  </Card>
-                ))}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 rounded-full"
+                          onClick={() => navigate("/messages")}
+                          title="Message"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5 text-muted-foreground" />
+                        </Button>
+                      </CardContent>
+                    </Card>
+                  ))
+                )}
               </TabsContent>
 
               {/* ─ Groups Tab ─ */}
@@ -580,22 +635,35 @@ export default function Profile() {
                     Explore
                   </button>
                 </div>
-                {mockGroups.map((g) => (
-                  <Card key={g.id} className="bg-card/80 border-border/70 hover:border-primary/30 transition-colors">
-                    <CardContent className="flex items-center justify-between p-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-9 w-9 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
-                          <UsersRound className="h-4 w-4 text-primary" />
+                {userGroups.length === 0 ? (
+                  <div className="text-center py-8 px-4 rounded-xl border border-dashed border-border/80 bg-card/40">
+                    <p className="text-xs text-muted-foreground">You haven't joined any trade groups yet.</p>
+                    <Button
+                      size="sm"
+                      onClick={() => navigate("/groups")}
+                      className="mt-2.5 text-xs rounded-lg gradient-blue text-primary-foreground"
+                    >
+                      Explore trade groups
+                    </Button>
+                  </div>
+                ) : (
+                  userGroups.map((g) => (
+                    <Card key={g.id} className="bg-card/80 border-border/70 hover:border-primary/30 transition-colors">
+                      <CardContent className="flex items-center justify-between p-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="h-9 w-9 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
+                            <UsersRound className="h-4 w-4 text-primary" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-foreground text-xs truncate">{g.name}</p>
+                            <p className="text-[10px] text-muted-foreground">{g.category || "General"} · {g.members_count || 1} members</p>
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <p className="font-semibold text-foreground text-xs truncate">{g.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{g.members} members</p>
-                        </div>
-                      </div>
-                      <Badge variant="secondary" className="text-[10px] shrink-0 font-medium">{g.role}</Badge>
-                    </CardContent>
-                  </Card>
-                ))}
+                        <Badge variant="secondary" className="text-[10px] shrink-0 font-medium">Member</Badge>
+                      </CardContent>
+                    </Card>
+                  ))
+                )}
               </TabsContent>
 
               {/* ─ Plans / Subscription Tab ─ */}

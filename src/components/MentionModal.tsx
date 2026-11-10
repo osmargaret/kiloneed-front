@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,84 +9,27 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Search, Check, Send, Users, AtSign, Sparkles } from "lucide-react";
+import { Search, Check, Send, Users, AtSign } from "lucide-react";
 import { toast } from "sonner";
-import { needsStore, USER_CONNECTIONS } from "@/services/needsStore";
+import { needsStore } from "@/services/needsStore";
+import { connectionsApiService } from "@/services/apiClient";
 import { Need } from "@/types/need";
 
 interface MentionModalProps {
   need: Need;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess?: () => void;
+  onSuccess?: (newMentionsCount?: number) => void;
 }
 
 interface PeerConnection {
+  id?: number | string;
   name: string;
-  avatar: string;
+  avatar?: string;
   avatarUrl?: string;
-  role: string;
-  mutual: number;
+  role?: string;
+  mutual?: number;
 }
-
-const connectionsList: PeerConnection[] = [
-  {
-    name: "Adaeze Okafor",
-    avatar: "AO",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-    role: "Electronics Importer & Supplier",
-    mutual: 12,
-  },
-  {
-    name: "Emeka Nwosu",
-    avatar: "EN",
-    avatarUrl: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=150&auto=format&fit=crop&q=80",
-    role: "Network & Hardware Retailer",
-    mutual: 15,
-  },
-  {
-    name: "Halima Sani",
-    avatar: "HS",
-    avatarUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&auto=format&fit=crop&q=80",
-    role: "Smart Displays & Commercial TV",
-    mutual: 9,
-  },
-  {
-    name: "Tunde Bakare",
-    avatar: "TB",
-    avatarUrl: "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=150&auto=format&fit=crop&q=80",
-    role: "Server Hardware & Data Tech",
-    mutual: 7,
-  },
-  {
-    name: "Sarah Chen",
-    avatar: "SC",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-    role: "Electronics Engineer & Drone Tech",
-    mutual: 18,
-  },
-  {
-    name: "Bola Tinubu Jr",
-    avatar: "BT",
-    avatarUrl: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150&auto=format&fit=crop&q=80",
-    role: "Wholesale Distributor",
-    mutual: 20,
-  },
-  {
-    name: "Kemi Adeosun",
-    avatar: "KA",
-    avatarUrl: "https://images.unsplash.com/photo-1548142813-c348350df52b?w=150&auto=format&fit=crop&q=80",
-    role: "AV & Cable Importer",
-    mutual: 14,
-  },
-  {
-    name: "David Okonkwo",
-    avatar: "DO",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80",
-    role: "Power & Backup Systems",
-    mutual: 8,
-  },
-];
 
 export const MentionModal: React.FC<MentionModalProps> = ({
   need,
@@ -94,14 +37,60 @@ export const MentionModal: React.FC<MentionModalProps> = ({
   onOpenChange,
   onSuccess,
 }) => {
+  const [connections, setConnections] = useState<PeerConnection[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const filteredConnections = connectionsList.filter(
+  useEffect(() => {
+    if (!open) return;
+    setIsLoading(true);
+    connectionsApiService
+      .getConnections()
+      .then((res: any) => {
+        if (Array.isArray(res) && res.length > 0) {
+          setConnections(
+            res.map((u: any) => ({
+              id: u.id,
+              name: u.name,
+              avatar: u.name?.slice(0, 2).toUpperCase() || "US",
+              avatarUrl: u.avatar,
+              role: u.company || u.industry || "Merchant",
+              mutual: u.review_count || 0,
+            }))
+          );
+        } else {
+          // If no accepted connections yet, fetch suggestions/peers
+          return connectionsApiService.getSuggestions().then((sugg: any) => {
+            if (Array.isArray(sugg) && sugg.length > 0) {
+              setConnections(
+                sugg.map((u: any) => ({
+                  id: u.id,
+                  name: u.name,
+                  avatar: u.name?.slice(0, 2).toUpperCase() || "US",
+                  avatarUrl: u.avatar,
+                  role: u.company || u.industry || "Merchant",
+                  mutual: u.review_count || 0,
+                }))
+              );
+            }
+          });
+        }
+      })
+      .catch(() => {
+        // Offline or unauthenticated
+        setConnections([]);
+      })
+      .finally(() => {
+        setIsLoading(false);
+      });
+  }, [open]);
+
+  const filteredConnections = connections.filter(
     (c) =>
       c.name.toLowerCase().includes(search.toLowerCase()) ||
-      c.role.toLowerCase().includes(search.toLowerCase())
+      (c.role && c.role.toLowerCase().includes(search.toLowerCase()))
   );
 
   const toggleSelect = (name: string) => {
@@ -110,25 +99,29 @@ export const MentionModal: React.FC<MentionModalProps> = ({
     );
   };
 
-  const handleSendMentions = () => {
-    if (selected.length === 0) {
+  const handleSendMentions = async () => {
+    if (selected.length === 0 || isSubmitting) {
       toast.error("Please select at least one connection to mention.");
       return;
     }
 
     setIsSubmitting(true);
-    needsStore.mentionPeers(need.id, selected, need.text);
-    setIsSubmitting(false);
-
-    toast.success(
-      `Mentioned ${selected.length} peer${
-        selected.length > 1 ? "s" : ""
-      }! Notification sent automatically.`
-    );
-    setSelected([]);
-    setSearch("");
-    onOpenChange(false);
-    onSuccess?.();
+    try {
+      const res = await needsStore.mentionPeers(need.id, selected, need.text);
+      toast.success(
+        `Mentioned ${selected.length} peer${
+          selected.length > 1 ? "s" : ""
+        }! Notification sent in real time.`
+      );
+      setSelected([]);
+      setSearch("");
+      onOpenChange(false);
+      onSuccess?.(res.mentions);
+    } catch {
+      toast.error("Failed to deliver mentions. Please check connection.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -164,7 +157,7 @@ export const MentionModal: React.FC<MentionModalProps> = ({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Type to filter connections list..."
+              placeholder="Search by name or industry..."
               className="pl-9 h-9 text-xs rounded-xl bg-background border-border"
             />
           </div>
@@ -190,10 +183,14 @@ export const MentionModal: React.FC<MentionModalProps> = ({
 
         {/* Connections List */}
         <div className="max-h-64 overflow-y-auto p-2 sm:p-3 space-y-1 divide-y divide-border/30">
-          {filteredConnections.length === 0 ? (
+          {isLoading ? (
+            <div className="text-center py-8 text-xs text-muted-foreground">
+              Loading peers...
+            </div>
+          ) : filteredConnections.length === 0 ? (
             <div className="text-center py-8 text-xs text-muted-foreground">
               <Users className="h-8 w-8 mx-auto text-muted-foreground/40 mb-1" />
-              No matching connections found
+              {search ? "No matching peers found" : "No connections found yet. Connect with peers from the Connect tab."}
             </div>
           ) : (
             filteredConnections.map((conn) => {
@@ -211,7 +208,7 @@ export const MentionModal: React.FC<MentionModalProps> = ({
                   <Avatar className="h-9 w-9 shrink-0 ring-1 ring-border">
                     <AvatarImage src={conn.avatarUrl} alt={conn.name} />
                     <AvatarFallback className="bg-primary/10 text-primary text-xs font-bold">
-                      {conn.avatar}
+                      {conn.avatar || conn.name.slice(0, 2).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div className="flex-1 min-w-0">
@@ -220,9 +217,6 @@ export const MentionModal: React.FC<MentionModalProps> = ({
                     </p>
                     <p className="text-[11px] text-muted-foreground truncate">
                       {conn.role}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground/70">
-                      {conn.mutual} mutual connections
                     </p>
                   </div>
                   <div
@@ -258,10 +252,11 @@ export const MentionModal: React.FC<MentionModalProps> = ({
             className="gradient-blue text-primary-foreground rounded-xl text-xs font-bold gap-1.5 shadow-glow"
           >
             <Send className="h-3.5 w-3.5" />
-            Mention {selected.length > 0 ? `(${selected.length})` : ""} & Notify
+            {isSubmitting ? "Sending..." : `Mention ${selected.length > 0 ? `(${selected.length})` : ""} & Notify`}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
   );
 };
+export default MentionModal;

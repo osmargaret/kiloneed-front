@@ -16,7 +16,6 @@ import {
   Ban,
   Download,
   Send,
-  Sparkles,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -45,6 +44,12 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
   const [detailOpen, setDetailOpen] = useState(false);
   const [mentionOpen, setMentionOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [isSubmittingComment, setIsSubmittingComment] = useState(false);
+
+  const [savesCount, setSavesCount] = useState(post.saves ?? 0);
+  const [repostsCount, setRepostsCount] = useState(post.reposts ?? 0);
+  const [sharesCount, setSharesCount] = useState(post.shares ?? 0);
+  const [mentionsCount, setMentionsCount] = useState(post.analytics?.mentions ?? 0);
 
   const [reactions, setReactions] = useState({
     saved: Boolean(post.isBookmarked),
@@ -52,38 +57,82 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
     reposted: Boolean(post.isReposted),
   });
 
-  const handleToggleBookmark = () => {
-    const isSaved = needsStore.toggleBookmark(post);
-    setReactions((prev) => ({ ...prev, saved: isSaved }));
-    toast.success(isSaved ? "Saved to Bookmarks" : "Removed from Bookmarks");
-    onUpdate?.();
+  const handleToggleBookmark = async () => {
+    try {
+      const res = await needsStore.toggleBookmark(post);
+      setReactions((prev) => ({ ...prev, saved: res.bookmarked }));
+      setSavesCount(res.saves);
+      toast.success(res.bookmarked ? "Saved to Bookmarks" : "Removed from Bookmarks");
+      onUpdate?.();
+    } catch {
+      toast.error("Unable to update bookmark");
+    }
   };
 
-  const handleRepost = () => {
-    needsStore.repostNeed(post);
-    setReactions((prev) => ({ ...prev, reposted: true }));
-    toast.success("Reposted to your timeline");
-    onUpdate?.();
+  const handleRepost = async () => {
+    try {
+      const res = await needsStore.repostNeed(post);
+      setReactions((prev) => ({ ...prev, reposted: res.reposted }));
+      setRepostsCount(res.reposts);
+      toast.success(res.reposted ? "Reposted to your timeline" : "Removed repost");
+      onUpdate?.();
+    } catch {
+      toast.error("Unable to update repost");
+    }
   };
 
-  const handleShare = () => {
+  const handleShare = async () => {
+    try {
+      const newShares = await needsStore.shareNeed(post.id);
+      setSharesCount(newShares);
+    } catch {
+      // ignore
+    }
+
+    const shareUrl = `${window.location.origin}/feed?need=${post.id}`;
+    const shareText = `Check out this need by ${post.author} on KiloNeed: "${post.text.slice(0, 80)}..."`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: post.title || "KiloNeed",
+          text: shareText,
+          url: shareUrl,
+        });
+        toast.success("Need shared");
+        return;
+      } catch (e: any) {
+        if (e.name === "AbortError") return;
+      }
+    }
+
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(
-        `Check out this need by ${post.author} on KiloNeed: "${post.text.slice(0, 80)}..."`
-      );
+      navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
       toast.success("Link copied to clipboard");
     } else {
       toast.info("Need shared");
     }
   };
 
-  const handleAddComment = () => {
-    if (!newComment.trim()) return;
-    const created = needsStore.addComment(post.id, newComment.trim());
-    setComments((prev) => [...prev, created]);
+  const handleAddComment = async () => {
+    if (!newComment.trim() || isSubmittingComment) return;
+    setIsSubmittingComment(true);
+    const commentText = newComment.trim();
     setNewComment("");
-    toast.success("Response sent");
-    onUpdate?.();
+
+    try {
+      const created = await needsStore.addComment(post.id, commentText);
+      setComments((prev) => {
+        const exists = prev.some((c) => c.id === created.id);
+        return exists ? prev : [...prev, created];
+      });
+      toast.success("Response sent");
+      onUpdate?.();
+    } catch {
+      toast.error("Failed to post response. Please check your connection.");
+    } finally {
+      setIsSubmittingComment(false);
+    }
   };
 
   const handleBlockUser = () => {
@@ -93,16 +142,13 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
     onUpdate?.();
   };
 
-  const savesCount = (post.saves ?? 0) + (reactions.saved && !post.isBookmarked ? 1 : 0);
-  const repostsCount = (post.reposts ?? 0) + (reactions.reposted && !post.isReposted ? 1 : 0);
-  const totalResponses = (post.analytics?.responses || 0) + comments.length;
+  const totalResponses = Math.max(post.analytics?.responses || 0, comments.length);
 
   const remainingHours = Math.max(
     0,
     Math.round((post.expiresAt - Date.now()) / (3600 * 1000))
   );
 
-  // Check if title is just a duplicate or snippet of text
   const isDuplicateTitle =
     !post.title ||
     post.title.trim() === post.text.trim() ||
@@ -311,9 +357,9 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
           </div>
         )}
 
-        {/* ─── Simple & Clean Action Bar (Unified Single Row) ─── */}
+        {/* ─── Simple & Clean Action Bar (Unified Single Row, Functional in Real Time) ─── */}
         <div className="flex items-center justify-between px-2 sm:px-3 py-1.5 sm:py-2 border-t border-border/60 text-[11px] sm:text-xs text-muted-foreground gap-1">
-          {/* Respond / Comment button */}
+          {/* 1. Respond / Comment button */}
           <button
             onClick={() => setShowComments(!showComments)}
             className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
@@ -325,7 +371,7 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
             <span className="truncate">{totalResponses > 0 ? totalResponses : "Respond"}</span>
           </button>
 
-          {/* Mention button */}
+          {/* 2. Mention button */}
           <button
             onClick={() => setMentionOpen(true)}
             className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0"
@@ -333,13 +379,11 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
           >
             <AtSign className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
             <span className="truncate">
-              {post.analytics?.mentions && post.analytics.mentions > 0
-                ? post.analytics.mentions
-                : "Mention"}
+              {mentionsCount > 0 ? mentionsCount : "Mention"}
             </span>
           </button>
 
-          {/* Repost button */}
+          {/* 3. Repost button */}
           <button
             onClick={handleRepost}
             className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
@@ -351,7 +395,7 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
             <span>{repostsCount > 0 ? repostsCount : ""}</span>
           </button>
 
-          {/* Bookmark button */}
+          {/* 4. Bookmark button */}
           <button
             onClick={handleToggleBookmark}
             className={`flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0 ${
@@ -363,13 +407,14 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
             <span>{savesCount > 0 ? savesCount : ""}</span>
           </button>
 
-          {/* Share button */}
+          {/* 5. Share button */}
           <button
             onClick={handleShare}
-            className="p-1 sm:p-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0"
+            className="flex items-center gap-1 sm:gap-1.5 p-1 sm:p-1.5 rounded-lg hover:text-foreground hover:bg-muted transition-colors shrink-0"
             title="Share link"
           >
             <Share2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            {sharesCount > 0 && <span className="text-[10px]">{sharesCount}</span>}
           </button>
         </div>
 
@@ -416,7 +461,7 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
                   />
                   <button
                     onClick={handleAddComment}
-                    disabled={!newComment.trim()}
+                    disabled={!newComment.trim() || isSubmittingComment}
                     className="p-2 rounded-xl gradient-blue text-primary-foreground hover:opacity-90 disabled:opacity-40 transition-opacity shrink-0"
                   >
                     <Send className="h-3.5 w-3.5" />
@@ -441,7 +486,14 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
         need={post}
         open={mentionOpen}
         onOpenChange={setMentionOpen}
-        onSuccess={onUpdate}
+        onSuccess={(count) => {
+          if (typeof count === "number") {
+            setMentionsCount(count);
+          } else {
+            setMentionsCount((prev) => prev + 1);
+          }
+          onUpdate?.();
+        }}
       />
 
       {/* Report Modal */}

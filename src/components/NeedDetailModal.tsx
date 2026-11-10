@@ -91,34 +91,27 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
     onUpdate?.();
     toast.success("Message sent to " + need.author);
 
-    // Simulate friendly auto-reply after 1.5s if not authored by user
-    if (need.author !== currentUserName) {
-      setTimeout(() => {
-        const replyMsg: NeedChatMessage = {
-          id: "reply_" + Date.now(),
-          sender: need.author,
-          senderAvatar: need.avatarUrl,
-          text: `Hi ${currentUserName}! Thank you for attending to my need. Let me know your delivery terms or DM me to finalize.`,
-          time: "Just now",
-          isMine: false,
-        };
-        setChats((prev) => [...prev, replyMsg]);
-        onUpdate?.();
-      }, 1500);
+  };
+
+  const handleToggleBookmark = async () => {
+    try {
+      const res = await needsStore.toggleBookmark(need);
+      setIsSaved(res.bookmarked);
+      toast.success(res.bookmarked ? "Added to your favorites / bookmarks" : "Removed from bookmarks");
+      onUpdate?.();
+    } catch {
+      toast.error("Failed to update bookmark");
     }
   };
 
-  const handleToggleBookmark = () => {
-    const saved = needsStore.toggleBookmark(need);
-    setIsSaved(saved);
-    toast.success(saved ? "Added to your favorites / bookmarks" : "Removed from bookmarks");
-    onUpdate?.();
-  };
-
-  const handleRepost = () => {
-    needsStore.repostNeed(need);
-    toast.success("Reposted this need to your timeline!");
-    onUpdate?.();
+  const handleRepost = async () => {
+    try {
+      const res = await needsStore.repostNeed(need);
+      toast.success(res.reposted ? "Reposted this need to your timeline!" : "Removed repost");
+      onUpdate?.();
+    } catch {
+      toast.error("Failed to update repost");
+    }
   };
 
   const privacyInfo = PRIVACY_ICONS[need.privacy] || PRIVACY_ICONS.public;

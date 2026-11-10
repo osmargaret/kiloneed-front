@@ -314,11 +314,13 @@ export const Feed = () => {
           {displayedNeeds.length === 0 ? (
             <div className="text-center py-12 px-4 rounded-2xl bg-card border border-border/60">
               <MapPin className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2" />
-              <h4 className="text-sm font-semibold text-foreground">No needs found</h4>
+              <h4 className="text-sm font-semibold text-foreground">
+                {searchQuery ? "No matching needs" : "No needs posted near you yet"}
+              </h4>
               <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
                 {searchQuery
                   ? `No needs matching "${searchQuery}" with the current filters.`
-                  : "No needs found matching your selected category, type, and distance criteria."}
+                  : "Be the first to post a need! Describe what you're looking for to notify nearby merchants in real time."}
               </p>
               <div className="mt-4 flex justify-center gap-2">
                 {searchQuery && (
@@ -337,7 +339,18 @@ export const Feed = () => {
                     onClick={resetFilters}
                     className="gradient-blue text-primary-foreground text-xs font-semibold rounded-xl"
                   >
-                    Reset All Filters
+                    Reset Filters
+                  </Button>
+                )}
+                {!searchQuery && activeFiltersCount === 0 && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="gradient-blue text-primary-foreground text-xs font-semibold rounded-xl"
+                  >
+                    Post a Need Above
                   </Button>
                 )}
               </div>
