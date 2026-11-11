@@ -110,12 +110,29 @@ const roleIcon = (role: MemberRole) => {
 
 const formatCurrency = (n: number) => "₦" + Number(n || 0).toLocaleString("en-NG");
 
+const MOCK_TITLES = new Set([
+  "lagos tech traders",
+  "abuja auto connect",
+  "nigerian fashion hub",
+  "ph real estate circle",
+  "kano agribusiness network",
+  "ibadan services hub",
+  "exclusive gadget deals",
+  "lekki homeowners",
+]);
+
 const getInitialGroups = (): Group[] => {
   try {
     const raw = localStorage.getItem("kiloneed_groups_cache");
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const cleaned = parsed.filter((g: any) => !MOCK_TITLES.has((g.title || "").toLowerCase().trim()));
+        if (cleaned.length !== parsed.length) {
+          localStorage.setItem("kiloneed_groups_cache", JSON.stringify(cleaned));
+        }
+        return cleaned;
+      }
     }
   } catch {}
   return [];
@@ -261,8 +278,9 @@ const Groups = () => {
             };
           });
 
-          setGroups(mapped);
-          localStorage.setItem("kiloneed_groups_cache", JSON.stringify(mapped));
+          const realOnly = mapped.filter((g) => !MOCK_TITLES.has((g.title || "").toLowerCase().trim()));
+          setGroups(realOnly);
+          localStorage.setItem("kiloneed_groups_cache", JSON.stringify(realOnly));
         }
       })
       .catch((err) => {
