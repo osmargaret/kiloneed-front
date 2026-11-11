@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useLocation } from "react-router-dom";
 import { MobileLayout } from "@/components/MobileLayout";
 import { CreatePost } from "@/components/CreatePost";
 import { FeedPost } from "@/components/FeedPost";
@@ -27,12 +28,19 @@ import {
 } from "@/config/cscData";
 
 export const Feed = () => {
+  const location = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   // CSC Location Filter: Country, State, City (Default: All)
   const [selectedCountry, setSelectedCountry] = useState<string>("All");
   const [selectedState, setSelectedState] = useState<string>("All");
   const [selectedCity, setSelectedCity] = useState<string>("All");
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    if (location.state?.openFilters) {
+      setShowFilters(true);
+    }
+  }, [location.state]);
 
   const availableStates = selectedCountry !== "All" ? getStatesForCountry(selectedCountry) : [];
   const availableCities =
