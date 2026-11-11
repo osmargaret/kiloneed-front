@@ -166,7 +166,7 @@ export const NeedDetailModal: React.FC<NeedDetailModalProps> = ({
 
   // Format expiry remaining
   const remainingHours = Math.max(0, Math.round((need.expiresAt - Date.now()) / (3600 * 1000)));
-  const displayLocation = (need.location || "").replace(/\s*\(\d+(\.\d+)?\s*km\s*away\)/gi, "").trim() || "Nigeria";
+  const displayLocation = (need.location || "").replace(/\s*\(\d+(\.\d+)?\s*km\s*away\)/gi, "").trim();
 
   return (
     <>

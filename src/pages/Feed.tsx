@@ -28,8 +28,8 @@ import {
 
 export const Feed = () => {
   const [searchQuery, setSearchQuery] = useState("");
-  // CSC Location Filter: Country, State, City (Default: All or Nigeria)
-  const [selectedCountry, setSelectedCountry] = useState<string>("Nigeria");
+  // CSC Location Filter: Country, State, City (Default: All)
+  const [selectedCountry, setSelectedCountry] = useState<string>("All");
   const [selectedState, setSelectedState] = useState<string>("All");
   const [selectedCity, setSelectedCity] = useState<string>("All");
   const [showFilters, setShowFilters] = useState(false);
@@ -51,7 +51,7 @@ export const Feed = () => {
   const observerTargetRef = useRef<HTMLDivElement>(null);
 
   const activeFiltersCount =
-    (selectedCountry !== "All" && selectedCountry !== "Nigeria" ? 1 : 0) +
+    (selectedCountry !== "All" ? 1 : 0) +
     (selectedState !== "All" ? 1 : 0) +
     (selectedCity !== "All" ? 1 : 0);
 
@@ -131,11 +131,11 @@ export const Feed = () => {
   };
 
   const resetFilters = () => {
-    setSelectedCountry("Nigeria");
+    setSelectedCountry("All");
     setSelectedState("All");
     setSelectedCity("All");
     setSearchQuery("");
-    toast.success("Location filter reset to All Nigeria");
+    toast.success("Location filter reset to All");
   };
 
   const scrollToTop = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); };
@@ -220,7 +220,7 @@ export const Feed = () => {
                 <button
                   onClick={resetFilters}
                   className="flex items-center gap-1 h-7 px-2 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive text-[11px] font-semibold shrink-0 hover:bg-destructive/20 transition-colors"
-                  title="Reset to All Nigeria"
+                  title="Reset to All"
                 >
                   <RotateCcw className="h-2.5 w-2.5" />
                   <span>Reset</span>

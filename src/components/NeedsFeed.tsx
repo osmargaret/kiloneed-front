@@ -179,7 +179,7 @@ const NeedsFeed = () => {
             author: n.author || n.user?.name || "Member",
             avatar: (n.author || n.user?.name || "KN").slice(0, 2).toUpperCase(),
             avatarUrl: n.avatar || n.user?.avatar,
-            location: n.location || "Lagos, Nigeria",
+            location: n.location || "",
             radius: n.radius || "CSC",
             text: n.text || n.title || "",
             image: n.media?.[0]?.url || n.image,

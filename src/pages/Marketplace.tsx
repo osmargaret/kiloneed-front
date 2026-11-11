@@ -523,7 +523,7 @@ export default function Marketplace() {
   // ─────────────────────────────────────────────────────────────
   // Marketplace Location Filters (Country, State, City - CSC)
   // ─────────────────────────────────────────────────────────────
-  const [selectedCountry, setSelectedCountry] = useState<string>("Nigeria");
+  const [selectedCountry, setSelectedCountry] = useState<string>("All");
   const [selectedState, setSelectedState] = useState<string>("All");
   const [selectedCity, setSelectedCity] = useState<string>("All");
 
@@ -577,7 +577,7 @@ export default function Marketplace() {
   };
 
   // Section dot indicator flags
-  const hasLocationActive = selectedCountry !== "Nigeria" || selectedState !== "All" || selectedCity !== "All";
+  const hasLocationActive = selectedCountry !== "All" || selectedState !== "All" || selectedCity !== "All";
   const hasCategoryActive = selectedCategory !== "All" || selectedSubcategory !== "All";
   const hasPriceActive = Boolean(minPrice || maxPrice || selectedPriceRangeId || negotiation !== "All");
   const hasConditionActive = selectedCondition !== "All";
@@ -590,7 +590,7 @@ export default function Marketplace() {
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
-    if (selectedCountry !== "Nigeria") count++;
+    if (selectedCountry !== "All") count++;
     if (selectedState !== "All") count++;
     if (selectedCity !== "All") count++;
     if (selectedCategory !== "All") count++;
@@ -613,7 +613,7 @@ export default function Marketplace() {
   ]);
 
   const resetAllFilters = () => {
-    setSelectedCountry("Nigeria");
+    setSelectedCountry("All");
     setSelectedState("All");
     setSelectedCity("All");
     setSortBy("newest");
@@ -788,9 +788,9 @@ export default function Marketplace() {
   const [newDesc, setNewDesc] = useState("");
   const [newCategory, setNewCategory] = useState("Electronics");
   const [newSubcategory, setNewSubcategory] = useState("Phones & Tablets");
-  const [newCountry, setNewCountry] = useState("Nigeria");
-  const [newState, setNewState] = useState("Lagos");
-  const [newCity, setNewCity] = useState("Ikeja");
+  const [newCountry, setNewCountry] = useState(localStorage.getItem("kiloneed_country") || "");
+  const [newState, setNewState] = useState(localStorage.getItem("kiloneed_state") || "");
+  const [newCity, setNewCity] = useState(localStorage.getItem("kiloneed_city") || "");
   const [newCondition, setNewCondition] = useState<ProductCondition>("Brand New");
   const [newListingType, setNewListingType] = useState<ListingType>("For Sale");
   const [newSellerType, setNewSellerType] = useState<SellerType>("Individual");
@@ -1002,7 +1002,7 @@ export default function Marketplace() {
                 ? selectedState
                 : selectedCountry !== "All"
                 ? selectedCountry
-                : "Worldwide"}
+                : "All Locations"}
             </span>
             <ChevronDown className="h-2.5 w-2.5 opacity-60 shrink-0" />
           </button>
@@ -1123,7 +1123,7 @@ export default function Marketplace() {
                 <X
                   className="h-3 w-3 cursor-pointer"
                   onClick={() => {
-                    setSelectedCountry("Nigeria");
+                    setSelectedCountry("All");
                     setSelectedState("All");
                     setSelectedCity("All");
                   }}
@@ -1241,10 +1241,8 @@ export default function Marketplace() {
         <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
           <p>
             <span className="font-semibold text-foreground">{filtered.length}</span> item{filtered.length !== 1 && "s"} found
-            {selectedCountry !== "All" ? (
+            {selectedCountry !== "All" && (
               <span> in <strong className="text-foreground">{selectedCity !== "All" ? `${selectedCity}, ` : ""}{selectedState !== "All" ? `${selectedState}, ` : ""}{selectedCountry}</strong></span>
-            ) : (
-              <span> (all locations)</span>
             )}
             {sortBy === "proximity" && (
               <span className="text-primary font-medium"> · sorted by nearest</span>
@@ -1339,13 +1337,7 @@ export default function Marketplace() {
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-                      <div className="flex items-center gap-1 min-w-0 truncate">
-                        <MapPin className="h-3 w-3 shrink-0 text-primary/80" />
-                        <span className="truncate">
-                          {product.city ? `${product.city}, ${product.state || product.country || "Nigeria"}` : (product.state || "Nigeria")}
-                        </span>
-                      </div>
+                    <div className="flex items-center justify-end text-[11px] text-muted-foreground pt-1 border-t border-border/40">
                       <div className="flex items-center gap-1 shrink-0 text-[10px]">
                         <Clock className="h-3 w-3" />
                         <span>{matchesDatePosted(product.datePosted, "Today") ? "Today" : "Recent"}</span>
@@ -1399,14 +1391,7 @@ export default function Marketplace() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-1 border-t border-border/40">
-                          <span className="flex items-center gap-1.5">
-                            <MapPin className="h-3 w-3 text-primary/80" />
-                            {product.city}, {product.state}
-                            <Badge variant="outline" className="text-[10px] py-0 px-1.5 bg-primary/10 text-primary border-primary/20">
-                              {product.country || "Nigeria"}
-                            </Badge>
-                          </span>
+                        <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground pt-1 border-t border-border/40">
                           {product.reviews > 0 ? (
                             <span className="flex items-center gap-1">
                               <Star className="h-3 w-3 fill-primary text-primary" />
@@ -1515,7 +1500,7 @@ export default function Marketplace() {
             <div className="flex items-center gap-2">
               <button
                 onClick={() => {
-                  setSelectedCountry("Nigeria");
+                  setSelectedCountry("All");
                   setSelectedState("All");
                   setSelectedCity("All");
                   setSortBy("newest");
@@ -2197,19 +2182,23 @@ export default function Marketplace() {
                 </div>
 
                 {/* Location Specs */}
-                <div className="p-2.5 rounded-xl bg-secondary/30 border border-border/40 flex items-center justify-between">
-                  <div>
-                    <span className="text-muted-foreground text-[10px] block uppercase font-bold">Location</span>
-                    <span className="font-semibold text-foreground flex items-center gap-1 mt-0.5 text-xs">
-                      <MapPin className="h-3.5 w-3.5 text-primary" />
-                      {selectedProduct.city}, {selectedProduct.state}, {selectedProduct.country || "Nigeria"}
-                    </span>
+                {(selectedProduct.city || selectedProduct.state || selectedProduct.country) && (
+                  <div className="p-2.5 rounded-xl bg-secondary/30 border border-border/40 flex items-center justify-between">
+                    <div>
+                      <span className="text-muted-foreground text-[10px] block uppercase font-bold">Location</span>
+                      <span className="font-semibold text-foreground flex items-center gap-1 mt-0.5 text-xs">
+                        <MapPin className="h-3.5 w-3.5 text-primary" />
+                        {[selectedProduct.city, selectedProduct.state, selectedProduct.country].filter(Boolean).join(", ")}
+                      </span>
+                    </div>
+                    {selectedProduct.country && (
+                      <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 font-semibold text-xs flex items-center gap-1">
+                        <Globe className="h-3.5 w-3.5" />
+                        {selectedProduct.country}
+                      </Badge>
+                    )}
                   </div>
-                  <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 font-semibold text-xs flex items-center gap-1">
-                    <Globe className="h-3.5 w-3.5" />
-                    {selectedProduct.country || "Nigeria"}
-                  </Badge>
-                </div>
+                )}
               </div>
 
               <DialogFooter className="flex flex-col gap-2 pt-4 sm:flex-row">

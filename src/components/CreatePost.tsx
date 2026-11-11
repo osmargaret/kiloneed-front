@@ -177,10 +177,10 @@ export const CreatePost = ({ onPost }: CreatePostProps) => {
       return;
     }
 
-    const userCountry = localStorage.getItem("kiloneed_country") || "Nigeria";
-    const userState = localStorage.getItem("kiloneed_state") || "Lagos";
-    const userCity = localStorage.getItem("kiloneed_city") || "Ikeja";
-    const userLocation = `${userCity}, ${userState}, ${userCountry}`;
+    const userCountry = localStorage.getItem("kiloneed_country") || "";
+    const userState = localStorage.getItem("kiloneed_state") || "";
+    const userCity = localStorage.getItem("kiloneed_city") || "";
+    const userLocation = [userCity, userState, userCountry].filter(Boolean).join(", ");
 
     onPost({
       text: text.trim(),
