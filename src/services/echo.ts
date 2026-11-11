@@ -46,3 +46,4 @@ export const getEcho = (): Echo | null => {
 };
 
 export default getEcho;
+

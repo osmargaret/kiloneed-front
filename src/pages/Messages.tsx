@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { messagesApiService } from "@/services/apiClient";
+import { getEcho } from "@/services/echo";
 import { MobileLayout } from "@/components/MobileLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -233,6 +234,47 @@ const Messages = () => {
       clearInterval(pollInterval);
     };
   }, [selectedThread, selectedGuest, view]);
+
+  // Pusher Echo Real-Time WebSocket Listener
+  useEffect(() => {
+    const echo = getEcho();
+    if (!echo) return;
+
+    const currentUserId = localStorage.getItem("kiloneed_user_id");
+
+    const channel = echo.channel("chat-global");
+    channel.listen(".message.sent", (e: any) => {
+      const data = e.message;
+      if (!data) return;
+
+      const guestId = selectedGuest?.id || selectedThread?.guests[0]?.id || selectedThread?.id;
+      if (!guestId) return;
+
+      // Ensure message belongs to current thread if thread ID specified
+      if (data.conversation_id && selectedThread?.id && String(data.conversation_id) !== String(selectedThread.id)) {
+        return;
+      }
+
+      const newMsg: MessageItem = {
+        id: String(data.id || Date.now()),
+        sender: String(data.sender_id) === String(currentUserId) ? "You" : (data.sender || "User"),
+        text: data.text || "",
+        time: data.time || "Just now",
+        isMine: String(data.sender_id) === String(currentUserId),
+        mediaUrl: data.media_url,
+      };
+
+      setConversations((prev) => {
+        const list = prev[guestId] || [];
+        if (list.some((m) => m.id === newMsg.id)) return prev;
+        return { ...prev, [guestId]: [...list, newMsg] };
+      });
+    });
+
+    return () => {
+      channel.stopListening(".message.sent");
+    };
+  }, [selectedGuest, selectedThread]);
 
   // Auto-scroll to bottom of conversation
   useEffect(() => {
