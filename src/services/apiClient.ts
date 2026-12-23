@@ -120,7 +120,11 @@ export const api = {
       body: body instanceof FormData ? body : JSON.stringify(body || {}),
     }),
 
-  delete: <T = any>(url: string) => request<T>(url, { method: "DELETE" }),
+  delete: <T = any>(url: string, body?: any) =>
+    request<T>(url, {
+      method: "DELETE",
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    }),
 
   upload: <T = any>(file: File) => {
     const formData = new FormData();

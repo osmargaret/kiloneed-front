@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "80228503674",
+    "project_id": "kiloneed",
+    "storage_bucket": "kiloneed.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:80228503674:android:4579dd7b00996fa8bfebc3",
+        "android_client_info": {
+          "package_name": "com.kiloneed.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDWawvUJ--VG-AwJxd9vnh36jHYmwZnQ5E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,4 +1,5 @@
 import { api, setAuthToken, clearAuthToken } from "./apiClient";
+import { syncPushTokenWithBackend, unregisterPushToken } from "./deviceNotifications";
 
 export interface UserProfile {
   id: number;
@@ -56,6 +57,7 @@ export const authService = {
       if (res.user.city) localStorage.setItem("kiloneed_city", res.user.city);
       if (res.user.location) localStorage.setItem("kiloneed_location", res.user.location);
       if (res.user.avatar) localStorage.setItem("kiloneed_avatar", res.user.avatar);
+      syncPushTokenWithBackend();
     }
     return res;
   },
@@ -89,6 +91,7 @@ export const authService = {
       if (res.user.city) localStorage.setItem("kiloneed_city", res.user.city);
       if (res.user.location) localStorage.setItem("kiloneed_location", res.user.location);
       if (res.user.avatar) localStorage.setItem("kiloneed_avatar", res.user.avatar);
+      syncPushTokenWithBackend();
     }
     return res;
   },
@@ -109,6 +112,7 @@ export const authService = {
 
   async logout() {
     try {
+      await unregisterPushToken();
       await api.post("/auth/logout");
     } catch {
       // ignore network errors on logout

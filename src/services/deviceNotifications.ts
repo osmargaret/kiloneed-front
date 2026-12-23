@@ -1,19 +1,50 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { PushNotifications } from "@capacitor/push-notifications";
+import { api, getAuthToken } from "@/services/apiClient";
+
+const FCM_TOKEN_KEY = "kiloneed_fcm_token";
 
 let permissionRequested = false;
 let channelReady = false;
+let pushInitialized = false;
+let lastTapHandler: ((route: string) => void) | undefined;
+const recentNotifMap = new Map<string, number>();
+
+export async function syncPushTokenWithBackend(explicitToken?: string) {
+  const authToken = getAuthToken();
+  const fcmToken = explicitToken || localStorage.getItem(FCM_TOKEN_KEY);
+  if (!authToken || !fcmToken) return;
+
+  try {
+    await api.post("/device-tokens", {
+      token: fcmToken,
+      platform: Capacitor.getPlatform() || "android",
+    });
+  } catch {
+    // Non-fatal; will retry on next app open or login
+  }
+}
+
+export async function unregisterPushToken() {
+  const authToken = getAuthToken();
+  const fcmToken = localStorage.getItem(FCM_TOKEN_KEY);
+  if (!authToken || !fcmToken) return;
+
+  try {
+    await api.delete("/device-tokens", { token: fcmToken } as any);
+  } catch {
+    // ignore errors on logout
+  }
+}
 
 export async function initDeviceNotifications(onTapRoute?: (route: string) => void) {
+  if (onTapRoute) {
+    lastTapHandler = onTapRoute;
+  }
+
   if (Capacitor.isNativePlatform()) {
     try {
-      if (!permissionRequested) {
-        permissionRequested = true;
-        const status = await LocalNotifications.checkPermissions();
-        if (status.display !== "granted") {
-          await LocalNotifications.requestPermissions();
-        }
-      }
       if (!channelReady) {
         channelReady = true;
         await LocalNotifications.createChannel({
@@ -25,13 +56,67 @@ export async function initDeviceNotifications(onTapRoute?: (route: string) => vo
           vibration: true,
         });
       }
-      if (onTapRoute) {
-        LocalNotifications.removeAllListeners().catch(() => {});
+
+      if (!permissionRequested) {
+        permissionRequested = true;
+        const localStatus = await LocalNotifications.checkPermissions();
+        if (localStatus.display !== "granted") {
+          await LocalNotifications.requestPermissions();
+        }
+      }
+
+      if (!pushInitialized) {
+        pushInitialized = true;
+
         LocalNotifications.addListener("localNotificationActionPerformed", (action) => {
           const route = action.notification?.extra?.route || "/messages";
-          onTapRoute(route);
+          lastTapHandler?.(route);
         });
+
+        try {
+          let pushStatus = await PushNotifications.checkPermissions();
+          if (pushStatus.receive === "prompt" || pushStatus.receive === "prompt-with-rationale") {
+            pushStatus = await PushNotifications.requestPermissions();
+          }
+
+          if (pushStatus.receive === "granted") {
+            PushNotifications.addListener("registration", (token) => {
+              if (token?.value) {
+                localStorage.setItem(FCM_TOKEN_KEY, token.value);
+                syncPushTokenWithBackend(token.value);
+              }
+            });
+
+            PushNotifications.addListener("registrationError", (err) => {
+              console.warn("FCM registration failed:", err);
+            });
+
+            PushNotifications.addListener("pushNotificationReceived", (notification) => {
+              // Refresh live unread counters whenever a push arrives in foreground
+              window.dispatchEvent(new Event("kiloneed-notifications-updated"));
+              const title = notification.title || "Kiloneed";
+              const body = notification.body || "";
+              const route = (notification.data?.route as string) || "/messages";
+              if (body) {
+                showDeviceNotification({ title, body, route });
+              }
+            });
+
+            PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
+              const route = (action.notification?.data?.route as string) || "/messages";
+              window.dispatchEvent(new Event("kiloneed-notifications-updated"));
+              lastTapHandler?.(route);
+            });
+
+            await PushNotifications.register();
+          }
+        } catch (err) {
+          console.warn("PushNotifications init warning:", err);
+        }
       }
+
+      // If we already have a stored FCM token and a signed-in user, ensure it's linked on the backend
+      syncPushTokenWithBackend();
     } catch {
       // ignore on unsupported platforms
     }
@@ -53,7 +138,22 @@ export async function showDeviceNotification(opts: {
   body: string;
   route?: string;
 }) {
-  const notifId = opts.id || Math.floor(Date.now() % 2147483000);
+  // Deduplicate identical notifications arriving simultaneously via Pusher + FCM + polling
+  const dedupeKey = `${opts.title}::${opts.body}`;
+  const now = Date.now();
+  const prevAt = recentNotifMap.get(dedupeKey);
+  if (prevAt && now - prevAt < 8000) {
+    return;
+  }
+  recentNotifMap.set(dedupeKey, now);
+  if (recentNotifMap.size > 50) {
+    const cutoff = now - 15000;
+    for (const [k, ts] of recentNotifMap.entries()) {
+      if (ts < cutoff) recentNotifMap.delete(k);
+    }
+  }
+
+  const notifId = opts.id || Math.floor(now % 2147483000);
   const route = opts.route || "/messages";
 
   if (Capacitor.isNativePlatform()) {
