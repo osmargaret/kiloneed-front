@@ -252,7 +252,13 @@ const Messages = () => {
           if (!isSubscribed || !res) return;
           if (Array.isArray(res?.messages)) {
             const currentUserId = localStorage.getItem("kiloneed_user_id");
-            const msgs: MessageItem[] = res.messages.map((m: any) => ({
+            const sortedRaw = [...res.messages].sort((a: any, b: any) => {
+              const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+              const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+              if (ta !== tb) return ta - tb;
+              return Number(a.id || 0) - Number(b.id || 0);
+            });
+            const msgs: MessageItem[] = sortedRaw.map((m: any) => ({
               id: String(m.id),
               sender:
                 (currentUserId && String(m.sender_id) === String(currentUserId)) || m.isMine

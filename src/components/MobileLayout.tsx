@@ -1,8 +1,11 @@
 import React, { useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ArrowLeft, Bell } from "lucide-react";
+import { toast } from "sonner";
 import { MobileDrawerMenu } from "./MobileDrawerMenu";
 import { MobileBottomNav } from "./MobileBottomNav";
+import { notificationsApiService, getAuthToken } from "@/services/apiClient";
+import { getEcho } from "@/services/echo";
 
 interface MobileLayoutProps {
   title: string;
@@ -38,6 +41,84 @@ export function MobileLayout({
   const shouldShowBack = showBack !== undefined ? showBack : !isMainTab;
   // Keep bottom nav on all pages unless explicitly hidden (e.g. full-screen chat)
   const shouldShowBottomNav = !hideBottomNav;
+  const [unreadNotifs, setUnreadNotifs] = React.useState(0);
+
+  React.useEffect(() => {
+    if (!getAuthToken()) {
+      setUnreadNotifs(0);
+      (window as any).__notifsInitialized = false;
+      (window as any).__seenNotifIds?.clear?.();
+      return;
+    }
+
+    const seen: Set<string> = ((window as any).__seenNotifIds ||= new Set<string>());
+    const notifyUser = (notif: any) => {
+      const id = String(notif.id || "");
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      const isMsg = notif.type === "message" || notif.type === "unread_message" || notif.type === "response";
+      toast.info(notif.title || "New Notification", {
+        description: notif.description || notif.message || undefined,
+        action: {
+          label: "View",
+          onClick: () => navigate(isMsg ? "/messages" : "/notifications"),
+        },
+      });
+    };
+
+    const fetchCount = (isInitial = false) => {
+      notificationsApiService
+        .getNotifications()
+        .then((res: any[]) => {
+          if (Array.isArray(res)) {
+            const unreadItems = res.filter((n: any) => !n.read && !n.is_read);
+            setUnreadNotifs(unreadItems.length);
+            if (isInitial && !(window as any).__notifsInitialized) {
+              unreadItems.forEach((n: any) => seen.add(String(n.id)));
+              (window as any).__notifsInitialized = true;
+            } else {
+              unreadItems.forEach((n: any) => notifyUser(n));
+            }
+          }
+        })
+        .catch(() => {});
+    };
+
+    fetchCount(true);
+    const interval = setInterval(() => fetchCount(false), 5000);
+    const handleRefresh = () => fetchCount(false);
+    window.addEventListener("kiloneed-notifications-updated", handleRefresh);
+
+    const echo = getEcho();
+    let channel: any = null;
+    if (echo) {
+      channel = echo.channel("chat-global");
+      channel.listen(".message.sent", (e: any) => {
+        const currentId = localStorage.getItem("kiloneed_user_id");
+        const msg = e?.message;
+        if (msg && currentId && String(msg.sender_id) !== String(currentId)) {
+          fetchCount(false);
+        }
+      });
+      channel.listen(".notification.created", (e: any) => {
+        const currentId = localStorage.getItem("kiloneed_user_id");
+        const notif = e?.notification;
+        if (notif && currentId && String(notif.user_id) === String(currentId)) {
+          notifyUser(notif);
+          fetchCount(false);
+        }
+      });
+    }
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("kiloneed-notifications-updated", handleRefresh);
+      if (channel) {
+        channel.stopListening(".message.sent");
+        channel.stopListening(".notification.created");
+      }
+    };
+  }, [location.pathname]);
 
   // Gesture touch tracking
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
@@ -139,8 +220,11 @@ export function MobileLayout({
             title="Notifications"
           >
             <Bell className="h-5 w-5" />
-            {/* Unread indicator dot */}
-            <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-primary ring-2 ring-background" />
+            {unreadNotifs > 0 && (
+              <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center leading-none">
+                {unreadNotifs > 99 ? "99+" : unreadNotifs}
+              </span>
+            )}
           </button>
         </div>
       </header>
