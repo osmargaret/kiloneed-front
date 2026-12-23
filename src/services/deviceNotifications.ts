@@ -47,13 +47,15 @@ export async function initDeviceNotifications(onTapRoute?: (route: string) => vo
     try {
       if (!channelReady) {
         channelReady = true;
+        LocalNotifications.deleteChannel({ id: "kiloneed_messages" }).catch(() => {});
         await LocalNotifications.createChannel({
-          id: "kiloneed_messages",
+          id: "kiloneed_messages_v2",
           name: "Messages & Alerts",
           description: "Real-time Kiloneed messages and notifications",
           importance: 5,
           visibility: 1,
           vibration: true,
+          sound: "kiloneed_drop",
         });
       }
 
@@ -164,7 +166,8 @@ export async function showDeviceNotification(opts: {
             id: notifId,
             title: opts.title,
             body: opts.body,
-            channelId: "kiloneed_messages",
+            channelId: "kiloneed_messages_v2",
+            sound: "kiloneed_drop",
             extra: { route },
             schedule: { at: new Date(Date.now() + 50) },
           },
@@ -174,6 +177,15 @@ export async function showDeviceNotification(opts: {
       // ignore scheduling failures
     }
     return;
+  }
+
+  // Play soft water-drop tone on web
+  try {
+    const audio = new Audio("/sounds/kiloneed_drop.wav");
+    audio.volume = 0.85;
+    audio.play().catch(() => {});
+  } catch {
+    // ignore autoplay restriction
   }
 
   // Web browser OS notification (fires especially when tab/browser is in background)
