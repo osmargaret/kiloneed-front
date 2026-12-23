@@ -4,18 +4,48 @@ export const API_BASE_URL =
   import.meta.env.VITE_API_URL || "https://kiloneed-backend.onrender.com/api";
 
 export const TOKEN_KEY = "kiloneed_auth_token";
+export const LAST_ACTIVE_KEY = "kiloneed_last_active_at";
 export const AUTH_EXPIRED_EVENT = "kiloneed-auth-expired";
+const INACTIVITY_LIMIT_MS = 20 * 24 * 60 * 60 * 1000; // 20 days of inactivity
+
+export function touchSessionActivity() {
+  try {
+    localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function getAuthToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) return null;
+
+  const lastActiveRaw = localStorage.getItem(LAST_ACTIVE_KEY);
+  const now = Date.now();
+  if (lastActiveRaw) {
+    const lastActive = Number(lastActiveRaw);
+    if (!isNaN(lastActive) && now - lastActive > INACTIVITY_LIMIT_MS) {
+      clearAuthToken();
+      return null;
+    }
+    if (now - lastActive > 60 * 60 * 1000) {
+      touchSessionActivity();
+    }
+  } else {
+    touchSessionActivity();
+  }
+
+  return token;
 }
 
 export function setAuthToken(token: string) {
   localStorage.setItem(TOKEN_KEY, token);
+  touchSessionActivity();
 }
 
 export function clearAuthToken() {
   localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(LAST_ACTIVE_KEY);
 }
 
 async function request<T = any>(

@@ -1,15 +1,21 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { getAuthToken } from "@/services/apiClient";
 
 const Landing = () => {
   const navigate = useNavigate();
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
+    // Keep signed-in users directly inside the app on reopen
+    if (getAuthToken()) {
+      navigate("/feed", { replace: true });
+      return;
+    }
     // Trigger entrance animations after mount
     const t = setTimeout(() => setLoaded(true), 100);
     return () => clearTimeout(t);
-  }, []);
+  }, [navigate]);
 
   return (
     <div className="auth-screen">
