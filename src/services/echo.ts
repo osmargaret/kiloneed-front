@@ -41,7 +41,7 @@ export const getEcho = (): Echo | null => {
 
   if (!echoInstance) {
     echoToken = token;
-    const apiBase = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+    const apiBase = import.meta.env.VITE_API_URL || "https://kiloneed-backend.onrender.com/api";
     const authEndpoint = apiBase.replace(/\/api\/?$/, "") + "/broadcasting/auth";
 
     echoInstance = new Echo({

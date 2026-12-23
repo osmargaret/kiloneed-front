@@ -1,7 +1,7 @@
 import { Need, NeedChatMessage, Comment, NeedMedia } from "@/types/need";
 
 export const API_BASE_URL =
-  import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+  import.meta.env.VITE_API_URL || "https://kiloneed-backend.onrender.com/api";
 
 export const TOKEN_KEY = "kiloneed_auth_token";
 export const AUTH_EXPIRED_EVENT = "kiloneed-auth-expired";
