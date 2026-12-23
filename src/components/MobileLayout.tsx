@@ -6,6 +6,7 @@ import { MobileDrawerMenu } from "./MobileDrawerMenu";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { notificationsApiService, getAuthToken } from "@/services/apiClient";
 import { getEcho } from "@/services/echo";
+import { initDeviceNotifications, showDeviceNotification } from "@/services/deviceNotifications";
 
 interface MobileLayoutProps {
   title: string;
@@ -51,18 +52,27 @@ export function MobileLayout({
       return;
     }
 
+    initDeviceNotifications((route) => navigate(route));
+
     const seen: Set<string> = ((window as any).__seenNotifIds ||= new Set<string>());
     const notifyUser = (notif: any) => {
       const id = String(notif.id || "");
       if (!id || seen.has(id)) return;
       seen.add(id);
       const isMsg = notif.type === "message" || notif.type === "unread_message" || notif.type === "response";
+      const targetRoute = isMsg ? "/messages" : "/notifications";
       toast.info(notif.title || "New Notification", {
         description: notif.description || notif.message || undefined,
         action: {
           label: "View",
-          onClick: () => navigate(isMsg ? "/messages" : "/notifications"),
+          onClick: () => navigate(targetRoute),
         },
+      });
+      showDeviceNotification({
+        id: Number(notif.id) || undefined,
+        title: notif.title || "Kiloneed",
+        body: notif.description || notif.message || "You have a new alert",
+        route: targetRoute,
       });
     };
 

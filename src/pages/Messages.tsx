@@ -312,6 +312,7 @@ const Messages = () => {
               } catch {}
               return next;
             });
+            window.dispatchEvent(new Event("kiloneed-notifications-updated"));
           }
         })
         .catch(() => {});
