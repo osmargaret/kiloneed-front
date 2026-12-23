@@ -40,6 +40,7 @@ export const authService = {
       user: UserProfile;
       token: string;
       requires_verification?: boolean;
+      mail_sent?: boolean;
       otp_preview?: string;
     }>(
       "/auth/register",
@@ -67,7 +68,7 @@ export const authService = {
   },
 
   async resendVerification(email: string) {
-    return api.post<{ message: string; otp_preview?: string }>(
+    return api.post<{ message: string; mail_sent?: boolean; otp_preview?: string }>(
       "/auth/resend-verification",
       { email }
     );

@@ -25,6 +25,7 @@ const SignUp = () => {
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState<"form" | "verify">("form");
   const [otp, setOtp] = useState("");
+  const [otpPreview, setOtpPreview] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
 
@@ -86,7 +87,13 @@ const SignUp = () => {
       localStorage.setItem("kiloneed_city", city);
       localStorage.setItem("kiloneed_location", formattedLoc);
 
-      toast.success(`Verification code sent to ${enteredEmail}!`);
+      if (res?.otp_preview) {
+        setOtpPreview(String(res.otp_preview));
+        toast.info(`Verification code ready: ${res.otp_preview}`);
+      } else {
+        setOtpPreview(null);
+        toast.success(`Verification code sent to ${enteredEmail}!`);
+      }
       setStep("verify");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unable to create your account");
@@ -117,8 +124,14 @@ const SignUp = () => {
   const handleResendOtp = async () => {
     setResending(true);
     try {
-      await authService.resendVerification(email.trim());
-      toast.success(`New verification code sent to ${email.trim()}`);
+      const res = await authService.resendVerification(email.trim());
+      if (res?.otp_preview) {
+        setOtpPreview(String(res.otp_preview));
+        toast.info(`New verification code: ${res.otp_preview}`);
+      } else {
+        setOtpPreview(null);
+        toast.success(`New verification code sent to ${email.trim()}`);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not resend code");
     } finally {
@@ -143,6 +156,26 @@ const SignUp = () => {
               <span className="text-white font-semibold">{email.trim()}</span>. Enter it below to
               activate your account and receive your welcome message.
             </p>
+
+            {otpPreview && (
+              <div className="mt-4 p-3.5 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[11px] text-slate-300 font-medium">
+                    Your 6-digit verification code
+                  </p>
+                  <p className="text-lg font-mono font-black tracking-[0.25em] text-primary mt-0.5">
+                    {otpPreview}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOtp(otpPreview)}
+                  className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors cursor-pointer shrink-0"
+                >
+                  Use Code
+                </button>
+              </div>
+            )}
 
             <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">
               <div>
