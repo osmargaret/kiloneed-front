@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -56,6 +56,17 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
     shared: false,
     reposted: Boolean(post.isReposted),
   });
+
+  useEffect(() => {
+    setSavesCount(post.saves ?? 0);
+    setRepostsCount(post.reposts ?? 0);
+    setSharesCount(post.shares ?? 0);
+    setReactions((prev) => ({
+      ...prev,
+      saved: Boolean(post.isBookmarked),
+      reposted: Boolean(post.isReposted),
+    }));
+  }, [post.saves, post.reposts, post.shares, post.isBookmarked, post.isReposted]);
 
   const handleToggleBookmark = async () => {
     try {
@@ -161,6 +172,14 @@ export const FeedPost = ({ post, onUpdate, onBlock }: FeedPostProps) => {
         animate={{ opacity: 1, y: 0 }}
         className="rounded-2xl border border-border/70 bg-card hover:border-border transition-colors overflow-hidden shadow-xs"
       >
+        {/* Repost attribution banner */}
+        {post.repostedBy && (
+          <div className="px-4 pt-2.5 pb-1 flex items-center gap-1.5 text-[11px] font-semibold text-primary bg-primary/5 border-b border-border/40">
+            <Repeat2 className="h-3.5 w-3.5 shrink-0" />
+            <span>Reposted by {post.repostedBy}</span>
+          </div>
+        )}
+
         {/* Header */}
         <div className="p-4 pb-2">
           <div className="flex items-start justify-between gap-3">

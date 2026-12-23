@@ -61,4 +61,8 @@ export interface Need {
   chats?: NeedChatMessage[];
   isBookmarked?: boolean;
   isReposted?: boolean;
+  feedKey?: string;
+  repostedBy?: string;
+  repostedById?: number | string;
+  repostedAt?: number;
 }

@@ -439,7 +439,7 @@ export const Feed = () => {
           ) : (
             displayedNeeds.map((need) => (
               <FeedPost
-                key={need.id}
+                key={need.feedKey || need.id}
                 post={need}
                 onUpdate={() => loadNeeds(page, false)}
                 onBlock={() => loadNeeds(page, false)}

@@ -94,7 +94,9 @@ export default function Profile() {
   // Fetch real user needs, commodities, connections, and groups
   useEffect(() => {
     const rawNeeds = needsStore.getRawNeeds();
-    const myNeeds = rawNeeds.filter((n) => n.author === user.name || n.distanceKm === 0);
+    const myNeeds = rawNeeds.filter(
+      (n) => n.author === user.name || n.repostedBy === user.name
+    );
     setUserNeeds(myNeeds);
 
     productsApiService.getProducts()
@@ -506,9 +508,14 @@ export default function Profile() {
                   </div>
                 ) : (
                   userNeeds.map((n, i) => (
-                    <motion.div key={n.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+                    <motion.div key={n.feedKey || n.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
                       <Card className="hover:border-primary/40 transition-colors bg-card/80 border-border/70">
                         <CardContent className="p-3">
+                          {n.repostedBy && (
+                            <p className="text-[10px] font-semibold text-primary mb-1">
+                              ↻ Reposted from {n.author}
+                            </p>
+                          )}
                           <p className="text-xs sm:text-sm text-foreground font-medium leading-relaxed">{n.text}</p>
                           <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/40 text-[11px] text-muted-foreground">
                             <span>{n.postedAt || "Recently"}</span>

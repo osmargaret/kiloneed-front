@@ -65,7 +65,9 @@ export const needsStore = {
         // Preserve any locally created needs so they never get wiped out on sync
         const existingLocal = this.getRawNeeds();
         const pendingLocal = existingLocal.filter(
-          (loc) => !clean.some((srv) => srv.id === loc.id || (srv.text === loc.text && srv.author === loc.author))
+          (loc) =>
+            !loc.repostedBy &&
+            !clean.some((srv) => String(srv.id) === String(loc.id) || (srv.text === loc.text && srv.author === loc.author))
         );
         const merged = [...clean, ...pendingLocal];
         this.saveRawNeeds(merged);
@@ -483,8 +485,10 @@ export const needsStore = {
   },
 
   async repostNeed(need: Need): Promise<{ reposted: boolean; reposts: number }> {
-    const all = this.getRawNeeds();
-    const target = all.find((n) => n.id === need.id);
+    const currentUserName = localStorage.getItem("kiloneed_user_name") || "You";
+    const currentUserId = localStorage.getItem("kiloneed_user_id") || undefined;
+    let all = this.getRawNeeds();
+    const target = all.find((n) => String(n.id) === String(need.id) && !n.repostedBy) || all.find((n) => String(n.id) === String(need.id));
     let reposted = true;
     let repostsCount = (target?.reposts ?? need.reposts ?? 0) + 1;
 
@@ -493,8 +497,8 @@ export const needsStore = {
       let reposts: any[] = raw ? JSON.parse(raw) : [];
       const existsIdx = reposts.findIndex((r) => String(r.needId) === String(need.id));
 
-      if (existsIdx >= 0) {
-        reposts.splice(existsIdx, 1);
+      if (existsIdx >= 0 || Boolean(target?.isReposted)) {
+        if (existsIdx >= 0) reposts.splice(existsIdx, 1);
         reposted = false;
         repostsCount = Math.max(0, (target?.reposts ?? 1) - 1);
       } else {
@@ -507,25 +511,42 @@ export const needsStore = {
         reposted = true;
       }
 
-      if (target) {
-        target.reposts = repostsCount;
-        target.isReposted = reposted;
-      }
       localStorage.setItem(STORAGE_REPOSTS, JSON.stringify(reposts));
-      this.saveRawNeeds(all);
     } catch {
       // ignore
     }
 
+    const applyLocalRepostState = (isRep: boolean, count: number) => {
+      all = this.getRawNeeds().filter(
+        (n) => !(String(n.id) === String(need.id) && n.repostedBy && (n.repostedBy === currentUserName || (currentUserId && String(n.repostedById) === String(currentUserId))))
+      );
+      all = all.map((n) =>
+        String(n.id) === String(need.id) ? { ...n, reposts: count, isReposted: isRep } : n
+      );
+      if (isRep) {
+        const base = all.find((n) => String(n.id) === String(need.id) && !n.repostedBy) || need;
+        const nowTs = Date.now();
+        all.unshift({
+          ...base,
+          reposts: count,
+          isReposted: true,
+          feedKey: `repost-local-${need.id}-${nowTs}`,
+          repostedBy: currentUserName,
+          repostedById: currentUserId,
+          repostedAt: nowTs,
+          createdAt: nowTs,
+        });
+      }
+      this.saveRawNeeds(all);
+    };
+
+    applyLocalRepostState(reposted, repostsCount);
+
     try {
       const res = await needsApiService.repostNeed(need.id);
       if (res && typeof res.reposts === "number") {
-        if (target) {
-          target.reposts = res.reposts;
-          target.isReposted = res.reposted;
-          this.saveRawNeeds(all);
-        }
-        return { reposted: res.reposted, reposts: res.reposts };
+        applyLocalRepostState(Boolean(res.reposted), res.reposts);
+        return { reposted: Boolean(res.reposted), reposts: res.reposts };
       }
     } catch {
       // offline fallback
