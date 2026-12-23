@@ -85,7 +85,9 @@ export function MobileLayout({
     };
 
     fetchCount(true);
-    const interval = setInterval(() => fetchCount(false), 5000);
+    const interval = setInterval(() => {
+      if (!document.hidden) fetchCount(false);
+    }, 15000);
     const handleRefresh = () => fetchCount(false);
     window.addEventListener("kiloneed-notifications-updated", handleRefresh);
 

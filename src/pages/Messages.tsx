@@ -69,7 +69,15 @@ const Messages = () => {
   const [activeTab, setActiveTab] = useState("all");
   const [view, setView] = useState<View>("list");
   const [needThreads, setNeedThreads] = useState<MessageThread[]>([]);
-  const [commodityThreads, setCommodityThreads] = useState<MessageThread[]>([]);
+  const [commodityThreads, setCommodityThreads] = useState<MessageThread[]>(() => {
+    try {
+      const uid = localStorage.getItem("kiloneed_user_id") || "guest";
+      const cached = localStorage.getItem(`kiloneed_threads_${uid}`);
+      return cached ? JSON.parse(cached) : [];
+    } catch {
+      return [];
+    }
+  });
   const [selectedThread, setSelectedThread] = useState<MessageThread | null>(null);
   const [selectedGuest, setSelectedGuest] = useState<{ id: string; name: string; avatar?: string } | null>(null);
   const [newMessage, setNewMessage] = useState("");
@@ -77,7 +85,15 @@ const Messages = () => {
   const [attachedFile, setAttachedFile] = useState<{ file: File; type: "image" | "video" } | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [conversations, setConversations] = useState<Record<string, MessageItem[]>>({});
+  const [conversations, setConversations] = useState<Record<string, MessageItem[]>>(() => {
+    try {
+      const uid = localStorage.getItem("kiloneed_user_id") || "guest";
+      const cached = localStorage.getItem(`kiloneed_convs_${uid}`);
+      return cached ? JSON.parse(cached) : {};
+    } catch {
+      return {};
+    }
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const location = useLocation();
@@ -211,14 +227,21 @@ const Messages = () => {
             const tempLocal = prev.filter((t) => isNaN(Number(t.id)));
             const mapById = new Map<string, MessageThread>();
             [...tempLocal, ...mapped].forEach((t) => mapById.set(t.id, t));
-            return Array.from(mapById.values());
+            const next = Array.from(mapById.values());
+            try {
+              const uid = localStorage.getItem("kiloneed_user_id") || "guest";
+              localStorage.setItem(`kiloneed_threads_${uid}`, JSON.stringify(next));
+            } catch {}
+            return next;
           });
         })
         .catch(() => {});
     };
 
     fetchThreadList();
-    const listInterval = setInterval(fetchThreadList, 4000);
+    const listInterval = setInterval(() => {
+      if (!document.hidden) fetchThreadList();
+    }, 15000);
     return () => {
       isMounted = false;
       clearInterval(listInterval);
@@ -282,7 +305,12 @@ const Messages = () => {
               ) {
                 return prev;
               }
-              return { ...prev, [guestId]: msgs };
+              const next = { ...prev, [guestId]: msgs };
+              try {
+                const uid = localStorage.getItem("kiloneed_user_id") || "guest";
+                localStorage.setItem(`kiloneed_convs_${uid}`, JSON.stringify(next));
+              } catch {}
+              return next;
             });
           }
         })
@@ -290,7 +318,9 @@ const Messages = () => {
     };
 
     fetchCurrentConversation();
-    const pollInterval = setInterval(fetchCurrentConversation, 2000);
+    const pollInterval = setInterval(() => {
+      if (!document.hidden) fetchCurrentConversation();
+    }, 8000);
     return () => {
       isSubscribed = false;
       clearInterval(pollInterval);
@@ -413,6 +443,18 @@ const Messages = () => {
     setAttachedFile(null);
     setMentioning(false);
   };
+
+  // Intercept Android hardware back button when inside a chat thread so it goes back to Messages list
+  useEffect(() => {
+    const onHwBack = (e: Event) => {
+      if (view !== "list") {
+        e.preventDefault();
+        handleBack();
+      }
+    };
+    window.addEventListener("kiloneed-hardware-back", onHwBack);
+    return () => window.removeEventListener("kiloneed-hardware-back", onHwBack);
+  }, [view, selectedThread]);
 
   // Resolves backend numeric conversation ID
   const resolveTargetConversationId = async (): Promise<number | null> => {

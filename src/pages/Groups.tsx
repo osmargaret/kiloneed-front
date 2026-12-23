@@ -200,6 +200,18 @@ const Groups = () => {
   const [messageModalOpen, setMessageModalOpen] = useState(false);
   const [messageTargetUser, setMessageTargetUser] = useState("");
 
+  // Intercept Android hardware back button when viewing a single group
+  useEffect(() => {
+    const onHwBack = (e: Event) => {
+      if (viewGroup) {
+        e.preventDefault();
+        setViewGroup(null);
+      }
+    };
+    window.addEventListener("kiloneed-hardware-back", onHwBack);
+    return () => window.removeEventListener("kiloneed-hardware-back", onHwBack);
+  }, [viewGroup]);
+
   // Sync settings state, fetch live group posts, and subscribe to real-time group channel
   useEffect(() => {
     if (!viewGroup) return;
@@ -1668,7 +1680,7 @@ const Groups = () => {
             {loadingGroups ? (
               <div className="flex flex-col items-center justify-center py-16 gap-3">
                 <Loader2 className="h-7 w-7 animate-spin text-primary" />
-                <p className="text-xs text-muted-foreground">Loading groups from network...</p>
+                <p className="text-xs text-muted-foreground">Loading...</p>
               </div>
             ) : displayedGroups.length > 0 ? (
               displayedGroups.map((g, i) => (
