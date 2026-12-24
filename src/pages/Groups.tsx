@@ -496,16 +496,15 @@ const Groups = () => {
     setGroups((prev) => {
       const updated = prev.map((g) => {
         if (g.id !== id) return g;
-        if (g.type === "open") {
-          const alreadyIn = g.members.some((m) => m.id === currentUserId || m.name === currentUserName);
-          return {
-            ...g,
-            isMember: true,
-            membersCount: g.membersCount + 1,
-            members: alreadyIn ? g.members : [...g.members, newMember],
-          };
-        }
-        return { ...g, isPending: true };
+        if (g.isMember) return g;
+        const alreadyIn = g.members.some((m) => m.id === currentUserId || m.name === currentUserName);
+        return {
+          ...g,
+          isMember: true,
+          isPending: false,
+          membersCount: alreadyIn ? g.membersCount : g.membersCount + 1,
+          members: alreadyIn ? g.members : [...g.members, newMember],
+        };
       });
       localStorage.setItem("kiloneed_groups_cache", JSON.stringify(updated));
       return updated;
@@ -526,10 +525,32 @@ const Groups = () => {
 
     try {
       await groupsApiService.joinGroup(id);
-      toast.success("Successfully joined the group!");
+      toast.success("Joined! You're now a member of this group.");
       fetchGroups();
     } catch (err: any) {
-      toast.info(err?.message || "Join recorded");
+      // Revert optimistic join so UI matches the server
+      setGroups((prev) => {
+        const reverted = prev.map((g) =>
+          g.id === id
+            ? {
+                ...g,
+                isMember: false,
+                membersCount: Math.max(0, g.membersCount - 1),
+                members: g.members.filter((m) => m.id !== currentUserId),
+              }
+            : g
+        );
+        localStorage.setItem("kiloneed_groups_cache", JSON.stringify(reverted));
+        return reverted;
+      });
+      if (viewGroup?.id === id) {
+        setViewGroup((prev) =>
+          prev
+            ? { ...prev, isMember: false, membersCount: Math.max(0, prev.membersCount - 1), members: prev.members.filter((m) => m.id !== currentUserId) }
+            : prev
+        );
+      }
+      toast.error(err?.message || "Could not join group. Please try again.");
     }
   };
 
